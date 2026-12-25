@@ -1,11 +1,15 @@
 import {
   ACTION, BLUE, RED, RULES, applyAction, cleanOptions, createGame, opponentOf, refreshDerived,
 } from '../../engine/index.js';
+import { levelOf } from '../ai/levels.js';
 import { readStored, writeStored } from './storage.js';
 
 const KEY = 'tcw.match';
 const SAVE_VERSION = 1;
 export const MAX_NAME = 20;
+export const COMPUTER_NAME = 'Computer';
+/** Longest stretch of thinking before the page gets a chance to draw, in milliseconds. */
+const THINK_SLICE = 8;
 
 export const cleanName = (raw, fallback) =>
   (typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) : '') || fallback;
@@ -56,12 +60,20 @@ export function restoreState(raw) {
   return state;
 }
 
+/** The computer's seat in a match: `{ player, level }`. Null if it is not a valid one. */
+function cleanComputer(raw) {
+  if ((raw?.player !== BLUE && raw?.player !== RED) || !levelOf(raw.level)) return null;
+  return { player: raw.player, level: raw.level };
+}
+
 /** Reads the saved match. A damaged one is deleted. */
 export function readSavedMatch() {
   const raw = readStored(KEY);
   if (raw == null) return null;
   const state = raw.version === SAVE_VERSION ? restoreState(raw.state) : null;
-  if (!state || !isPair(raw.score, isCount) || !Array.isArray(raw.names)) {
+  const computer = cleanComputer(raw.computer);
+  const damaged = raw.computer != null && !computer;
+  if (!state || damaged || !isPair(raw.score, isCount) || !Array.isArray(raw.names)) {
     clearSavedMatch();
     return null;
   }
@@ -69,6 +81,7 @@ export function readSavedMatch() {
     state,
     names: [null, cleanName(raw.names[1], 'Blue'), cleanName(raw.names[2], 'Red')],
     score: [null, raw.score[1], raw.score[2]],
+    computer,
   };
 }
 
@@ -76,15 +89,21 @@ export const clearSavedMatch = () => writeStored(KEY, null);
 
 const emit = (target, type, detail) => target.dispatchEvent(new CustomEvent(type, { detail }));
 
-/** A match on one shared PC. See "Session" in docs/ARCHITECTURE.md. */
+/**
+ * A match on this PC: two people sharing it, or one against the computer. See "Session" in docs/ARCHITECTURE.md.
+ */
 export class LocalSession extends EventTarget {
   kind = 'local';
-  you = 0;
   #history = [];
+  #think = null;
+  /** The rest of the turn that the computer has decided on, or null. */
+  #plan = null;
 
-  /** @param {{ options?: object, names?: string[], score?: number[], state?: object }} setup */
-  constructor({ options, names = [], score, state }) {
+  /** @param {{ options?: object, names?: string[], score?: number[], state?: object, computer?: { player: 1|2, level: string } }} setup */
+  constructor({ options, names = [], score, state, computer = null }) {
     super();
+    this.computer = computer;
+    this.you = computer ? opponentOf(computer.player) : 0;
     this.names = [null, cleanName(names[1], 'Blue'), cleanName(names[2], 'Red')];
     this.score = score ?? [null, 0, 0];
     this.state = state ?? createGame(options, BLUE);
@@ -97,13 +116,42 @@ export class LocalSession extends EventTarget {
   }
 
   canAct() {
-    return !this.state.result;
+    return !this.state.result && !this.computerToMove;
+  }
+
+  get computerToMove() {
+    return !this.state.result && this.computer?.player === this.state.current;
+  }
+
+  /**
+   * Works out what the computer does next, in short slices so that the page stays
+   * responsive. The caller plays it with `send` when the board is ready for it.
+   */
+  async computerAction() {
+    const { state } = this;
+    if (!this.#plan) {
+      this.#think ??= levelOf(this.computer.level).mind(Math.random);
+      const search = this.#think(state);
+      let step = search.next();
+      while (!step.done) {
+        const until = performance.now() + THINK_SLICE;
+        while (!step.done && performance.now() < until) step = search.next();
+        await new Promise((resolve) => setTimeout(resolve));
+        if (this.state !== state) return null;
+      }
+      this.#plan = [...step.value, { type: ACTION.END }];
+    }
+    return this.#plan[0];
   }
 
   async send(action) {
-    const result = applyAction(this.state, action);
+    const byComputer = this.computerToMove && action.type !== ACTION.RESIGN;
+    // Only people resign, and against the computer they may do so during its turn.
+    const player = (action.type === ACTION.RESIGN && this.you) || this.state.current;
+    const result = applyAction(this.state, action, player);
     if (!result.ok) return result;
-    if (action.type === ACTION.END || result.state.result) this.#history = [];
+    if (byComputer) this.#plan = this.#plan?.length > 1 ? this.#plan.slice(1) : null;
+    if (byComputer || action.type === ACTION.END || result.state.result) this.#history = [];
     else this.#history.push(this.state);
     this.state = result.state;
     const winner = this.state.result?.winner;
@@ -127,6 +175,8 @@ export class LocalSession extends EventTarget {
 
   rematch() {
     this.#history = [];
+    this.#think = null;
+    this.#plan = null;
     this.state = createGame(this.state.options, opponentOf(this.state.first));
     this.#save();
     emit(this, 'start', { state: this.state });
@@ -137,7 +187,7 @@ export class LocalSession extends EventTarget {
 
   #save() {
     if (this.state.result) return clearSavedMatch();
-    const { state, names, score } = this;
-    return writeStored(KEY, { version: SAVE_VERSION, state, names, score });
+    const { state, names, score, computer } = this;
+    return writeStored(KEY, { version: SAVE_VERSION, state, names, score, computer });
   }
 }

@@ -29,7 +29,8 @@ export function menuScreen(app) {
         () => app.continueLocal(),
         true,
       ),
-    item('Play on this PC', 'Two players take turns at one screen', () => app.show('setup', { mode: 'local' }), !saved),
+    item('Play the computer', 'On your own, at one of three levels', () => app.show('setup', { mode: 'computer' }), !saved),
+    item('Two players on this PC', 'Take turns at one screen', () => app.show('setup', { mode: 'local' })),
     online && item('Host a LAN game', 'Set up a match and wait for the other player', () => app.show('setup', { mode: 'lan' })),
     online && item('Join a LAN game', 'Find a match on your network', () => app.show('join')),
   ];
@@ -42,7 +43,7 @@ export function menuScreen(app) {
       'div',
       { class: 'menu-panel' },
       h('h1', { class: 'wordmark' }, h('span', { text: 'Territory' }), h('span', { text: 'Chain Wars' })),
-      h('p', { class: 'lede', text: 'A game for two. Take ground, feed it energy, and set off chain reactions all the way to the enemy base.' }),
+      h('p', { class: 'lede', text: 'A game for one or two. Take ground, feed it energy, and set off chain reactions all the way to the enemy base.' }),
       h('ul', { class: 'menu-list' }, items),
       h(
         'div',

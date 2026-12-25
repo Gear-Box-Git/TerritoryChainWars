@@ -14,6 +14,9 @@ import {
 
 const SMART = 'smart';
 const CONFIRM_MS = 3500;
+/** Pause before each action of the computer, so that its turn can be followed. */
+const COMPUTER_PAUSE = 450;
+const COMPUTER_PAUSE_STILL = 1000;
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 /** The match itself, for a local or a LAN session alike. */
@@ -26,6 +29,7 @@ export function matchScreen(app, { session, resumed = false }) {
   let tool = SMART;
   let via = isTouch() ? 'touch' : 'mouse';
   let confirming = 0;
+  let computerTimer = 0;
   let sending = false;
   let closed = false;
   let result = null;
@@ -261,6 +265,22 @@ export function matchScreen(app, { session, resumed = false }) {
     mustWatch = false;
     refreshFocus();
     if (state.result) showResult();
+    else runComputer();
+  }
+
+  /** Plays the computer's next action, once the board has come to rest. */
+  function runComputer() {
+    clearTimeout(computerTimer);
+    if (!session.computerToMove) return;
+    const { speed, reducedMotion } = settings.values;
+    computerTimer = setTimeout(async () => {
+      // An open menu pauses the match.
+      if (document.querySelector('dialog[open]')) return runComputer();
+      const { state } = session;
+      const action = await session.computerAction();
+      if (!action || signal.aborted || session.state !== state) return undefined;
+      return play(action);
+    }, reducedMotion ? COMPUTER_PAUSE_STILL : COMPUTER_PAUSE / speed);
   }
 
   // Session events
@@ -360,6 +380,7 @@ export function matchScreen(app, { session, resumed = false }) {
     view.setState(state);
     refresh();
     if (state.result) showResult();
+    else runComputer();
   }
 
   function showResult() {
@@ -463,6 +484,7 @@ export function matchScreen(app, { session, resumed = false }) {
     },
     destroy() {
       abort.abort();
+      clearTimeout(computerTimer);
       stopConfirming();
       clearTimeout(refuse.timer);
       input.destroy();

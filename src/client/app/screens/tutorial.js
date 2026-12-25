@@ -18,7 +18,7 @@ export function tutorialScreen(app) {
   const title = h('h2');
   const text = h('p', { class: 'lesson-text' });
   const means = h('p', { class: 'lesson-means' });
-  const next = button('Next', { variant: 'primary large', onclick: () => (lesson < LESSONS.length - 1 ? open(lesson + 1) : app.show('setup', { mode: 'local' })) });
+  const next = button('Next', { variant: 'primary large', onclick: () => (lesson < LESSONS.length - 1 ? open(lesson + 1) : app.show('setup', { mode: 'computer' })) });
   const again = button('Start this lesson again', { variant: 'quiet', onclick: () => open(lesson) });
 
   const el = h(

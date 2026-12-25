@@ -1,5 +1,6 @@
 import { summarise } from '../../../engine/index.js';
 import { h } from '../dom.js';
+import { levelOf } from '../../ai/levels.js';
 import { nextIncome } from '../wording.js';
 
 const SIDE = [null, 'Blue', 'Red'];
@@ -30,12 +31,13 @@ export function playerPanel(player) {
   return {
     el,
     update(session, note = '') {
-      const { state, names, score, you } = session;
+      const { state, names, score, you, computer } = session;
       const info = summarise(state, player);
       const gain = nextIncome(state, player);
       name.textContent = names[player];
       name.title = names[player];
-      side.textContent = you === player ? 'You' : names[player] === SIDE[player] ? '' : SIDE[player];
+      if (computer?.player === player) side.textContent = `${SIDE[player]}, ${levelOf(computer.level).name.toLowerCase()}`;
+      else side.textContent = you === player ? 'You' : names[player] === SIDE[player] ? '' : SIDE[player];
       status.textContent = note;
       status.hidden = !note;
       resources.textContent = state.resources[player];

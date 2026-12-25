@@ -7,6 +7,7 @@ src/engine/   Rules. Pure, no I/O. Shared by the browser and the server.
 src/client/   The game in the browser.
   index.html
   app/        Screens, HUD, input, local matches, settings
+  ai/         Computer opponent, also used by the balance simulator
   render/     Board drawing and animation (canvas)
   audio/      Synthesised sound (Web Audio)
   net/        LAN matches
@@ -56,11 +57,12 @@ A match in progress, local or LAN. Both kinds extend `EventTarget` and look the 
 ```js
 session.kind         // 'local' | 'lan'
 session.state        // current GameState
-session.you          // 1 or 2 on LAN; 0 on a shared PC, where both players act
+session.you          // 1 or 2 on LAN; your side against the computer; 0 when two people share a PC
 session.names        // [null, 'Blue name', 'Red name']
 session.score        // [null, blueWins, redWins] for this series
 session.canAct()     // true if someone at this PC may act now
 session.send(action) // Promise<{ ok, code?, message? }>
+session.computer     // local only: null, or { player, level }
 session.canUndo()    // LAN: always false
 session.undo()       // Promise<{ ok }>
 session.rematch()    // the starting player alternates
@@ -76,7 +78,9 @@ Events (`CustomEvent`, payload in `detail`):
 - `link` `{ connected }`: this PC's own connection to the host.
 - `closed` `{ message }`: the match cannot go on.
 
-`src/client/app/local-session.js` exports `LocalSession`. `src/client/net/lan.js` exports the LAN API:
+`src/client/app/local-session.js` exports `LocalSession`. Against the computer it has two more members: `computerToMove`, and `computerAction()`, a promise of its next action. The match screen asks for the action once the board has come to rest and plays it with `send`, so the computer never runs ahead of the animation and stops while a menu is open.
+
+`src/client/net/lan.js` exports the LAN API:
 
 ```js
 hostGame({ name, options })           // Promise<Lobby>
@@ -91,6 +95,10 @@ remoteJoinUrl(hostAddressOrGame, { name, code }) // URL of the same page on anot
 ```
 
 A player who joins another PC moves their window to the host's own page. Both players then run the host's copy, so versions always match.
+
+### Computer opponent
+
+`src/client/ai/planner.js` searches: it builds whole turns action by action, keeps the best few at each step (`width`), and checks the best finished turns (`keep`) against the enemy's best answer (`reply`). `src/client/ai/levels.js` lists the levels, which differ in those numbers and in how much random error is added. The searches are generators, so a page can think in slices of a few milliseconds and stay responsive.
 
 ### BoardView
 

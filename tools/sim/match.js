@@ -7,7 +7,7 @@ export function playMatch({ options, seed, bots = ['planner', 'planner'], botOpt
   let state = createGame(options, first);
   // Random taste, stronger in the opening, so that repeated matches differ.
   const noise = () => (random() - 0.5) * (state.round <= 4 ? openingNoise * 2 : openingNoise * 0.5);
-  const players = [null, ...bots.map((name, i) => BOTS[name]({ noise, ...botOptions[i] }))];
+  const players = [null, ...bots.map((name, i) => BOTS[name]({ noise, random, ...botOptions[i] }))];
   const mix = { expand: 0, charge: 0, fortify: 0, attack: 0, wastedAp: 0 };
   const lead = [];
   const unspent = [];

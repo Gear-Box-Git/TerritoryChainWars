@@ -1,8 +1,9 @@
-import { MAPS, RANDOM_MAP_ID, RANDOM_SIZES, cleanOptions, mapFor } from '../../../engine/index.js';
+import { BLUE, MAPS, RANDOM_MAP_ID, RANDOM_SIZES, RED, cleanOptions, mapFor, opponentOf } from '../../../engine/index.js';
+import { LEVELS, levelOf } from '../../ai/levels.js';
 import { hostGame } from '../../net/lan.js';
 import { drawMapThumbnail } from '../../render/board-view.js';
 import { button, field, h, segmented } from '../dom.js';
-import { MAX_NAME, cleanName } from '../local-session.js';
+import { COMPUTER_NAME, MAX_NAME, cleanName } from '../local-session.js';
 import { readStored, writeStored } from '../storage.js';
 import { screenHead } from './parts.js';
 
@@ -20,6 +21,8 @@ function remembered() {
     size: options?.size ?? 12,
     roundLimit: ROUND_LIMITS.includes(options?.roundLimit) ? options.roundLimit : 0,
     names: [null, cleanName(raw.names?.[1], ''), cleanName(raw.names?.[2], '')],
+    level: levelOf(raw.level)?.id ?? LEVELS[0].id,
+    side: raw.side === RED ? RED : BLUE,
   };
 }
 
@@ -29,9 +32,12 @@ export function rememberName(name) {
   writeStored(KEY, { ...readStored(KEY), names: [null, name, remembered().names[2]] });
 }
 
-/** Match setup for one shared PC (`mode: 'local'`) or for hosting (`mode: 'lan'`). */
+const TITLES = { local: 'Two players on this PC', computer: 'Play the computer', lan: 'Host a LAN game' };
+
+/** Match setup for one shared PC (`mode: 'local'`), against the computer (`'computer'`) or for hosting (`'lan'`). */
 export function setupScreen(app, { mode }) {
   const lan = mode === 'lan';
+  const solo = mode === 'computer';
   const setup = remembered();
   const options = () => {
     const { mapId, seed, size, roundLimit } = setup;
@@ -109,7 +115,7 @@ export function setupScreen(app, { mode }) {
     );
   const thumbs = MAPS.map((map) => [map, h('canvas', { 'aria-hidden': 'true' })]);
 
-  const nameInput = (player, label, placeholder) => {
+  const nameInput = (player, placeholder) => {
     const input = h('input', {
       type: 'text',
       maxlength: MAX_NAME,
@@ -119,7 +125,30 @@ export function setupScreen(app, { mode }) {
       value: setup.names[player],
       oninput: () => (setup.names[player] = cleanName(input.value, '')),
     });
-    return h('div', { class: 'name-field', data: { player } }, field(label, input));
+    return input;
+  };
+  const nameField = (player, label, placeholder) =>
+    h('div', { class: 'name-field', data: { player } }, field(label, nameInput(player, placeholder)));
+
+  const levelHint = h('p', { class: 'hint', 'aria-live': 'polite', text: levelOf(setup.level).blurb });
+  const opponentFields = () => [
+    segmented('level', 'Computer', LEVELS.map(({ id, name }) => [id, name]), setup.level, (id) => {
+      setup.level = id;
+      levelHint.textContent = levelOf(id).blurb;
+    }),
+    levelHint,
+    segmented('side', 'You play', [[BLUE, 'Blue, first'], [RED, 'Red, second']], setup.side, (player) => {
+      setup.side = player;
+    }),
+  ];
+
+  /** What a match against the computer starts from. Your name is the first one, on either side. */
+  const soloMatch = () => {
+    const computer = { player: opponentOf(setup.side), level: setup.level };
+    const names = [null];
+    names[setup.side] = setup.names[1];
+    names[computer.player] = COMPUTER_NAME;
+    return { options: options(), names, computer };
   };
 
   const error = h('p', { class: 'notice', role: 'alert', hidden: true });
@@ -132,14 +161,16 @@ export function setupScreen(app, { mode }) {
   const el = h(
     'main',
     { class: 'page' },
-    screenHead(app, lan ? 'Host a LAN game' : 'Play on this PC'),
+    screenHead(app, TITLES[mode]),
     h(
       'form',
       {
         class: 'setup',
         async onsubmit(event) {
           event.preventDefault();
-          writeStored(KEY, { options: options(), names: setup.names });
+          const { names, level, side } = setup;
+          writeStored(KEY, { options: options(), names, level, side });
+          if (solo) return app.startLocal(soloMatch());
           if (!lan) return app.startLocal({ options: options(), names: setup.names });
           start.disabled = true;
           error.hidden = true;
@@ -162,9 +193,12 @@ export function setupScreen(app, { mode }) {
       h(
         'div',
         { class: 'setup-side' },
-        h('h2', { text: lan ? 'You' : 'Players' }),
-        nameInput(1, lan ? 'Your name' : 'Blue, moves first', 'Blue'),
-        !lan && nameInput(2, 'Red', 'Red'),
+        h('h2', { text: lan || solo ? 'You' : 'Players' }),
+        solo
+          ? field('Your name', nameInput(1, 'Optional'))
+          : nameField(1, lan ? 'Your name' : 'Blue, moves first', 'Blue'),
+        solo && opponentFields(),
+        mode === 'local' && nameField(2, 'Red', 'Red'),
         lan && h('p', { class: 'hint', text: 'You play Blue and move first. In a rematch the other player moves first.' }),
         segmented('limit', 'Round limit', ROUND_LIMITS.map((n) => [n, n ? String(n) : 'None']), setup.roundLimit, (n) => {
           setup.roundLimit = n;
@@ -178,7 +212,7 @@ export function setupScreen(app, { mode }) {
 
   return {
     el,
-    title: lan ? 'Host a LAN game' : 'Match setup',
+    title: lan ? TITLES.lan : 'Match setup',
     ready() {
       for (const [map, canvas] of thumbs) drawMapThumbnail(canvas, mapFor({ mapId: map.id }));
       refresh();

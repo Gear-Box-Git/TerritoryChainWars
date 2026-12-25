@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACTION, MAPS, applyAction, createGame, legalTargets } from '../src/engine/index.js';
+import { LEVELS } from '../src/client/ai/levels.js';
 import { cleanHome } from '../src/client/app/arrival.js';
 import { demoMove } from '../src/client/app/bot.js';
 import { LESSONS } from '../src/client/app/lessons.js';
@@ -9,6 +10,7 @@ import { cleanSettings, defaultSettings } from '../src/client/app/settings.js';
 import {
   coord, forecastText, logText, mapTitle, nextIncome, reasonText, refusalText, smartType,
 } from '../src/client/app/wording.js';
+import { playMatch } from '../tools/sim/match.js';
 
 const names = [null, 'Ana', 'Ben'];
 const options = { mapId: 'crossroads' };
@@ -159,4 +161,69 @@ test('the way home leads only to this PC', () => {
     null, '', 'nonsense', 'http://localhost/', 'https://localhost:4747/', 'http://evil.example:4747/',
     'http://localhost.evil.example:80/', 'http://localhost:4747@evil.example/', 'javascript:alert(1)',
   ]) assert.equal(cleanHome(bad), null, String(bad));
+});
+
+const computerTurn = async (session) => {
+  while (session.computerToMove) assert.ok((await session.send(await session.computerAction())).ok);
+};
+
+test('the computer plays whole legal matches on every level, from either side', async () => {
+  for (const { id: level } of LEVELS) {
+    for (const player of [1, 2]) {
+      const session = new LocalSession({ options: { ...options, roundLimit: 8 }, names, computer: { player, level } });
+      assert.equal(session.you, 3 - player);
+      while (!session.state.result) {
+        assert.equal(session.canAct(), session.state.current !== player);
+        await computerTurn(session);
+        assert.equal(session.canUndo(), false);
+        if (!session.state.result) await session.send({ type: ACTION.END });
+      }
+      assert.equal(session.state.result.winner, player, `${level} should beat a player who only passes`);
+    }
+  }
+});
+
+test('a match against the computer can be saved, continued, resigned and replayed', async () => {
+  const session = new LocalSession({ options, names, computer: { player: 2, level: 'easy' } });
+  await session.send({ type: ACTION.END });
+  await session.send(await session.computerAction());
+  const restored = LocalSession.restore();
+  assert.deepEqual(restored.computer, session.computer);
+  assert.equal(restored.you, 1);
+  assert.deepEqual(restored.state, session.state);
+  await computerTurn(restored);
+  assert.equal(restored.canAct(), true);
+  await restored.send({ type: ACTION.END });
+  // Resigning during the computer's turn gives up your side, not its side.
+  await restored.send({ type: ACTION.RESIGN });
+  assert.equal(restored.state.result.winner, 2);
+  restored.rematch();
+  assert.equal(restored.computerToMove, true);
+  await computerTurn(restored);
+  assert.equal(restored.canAct(), true);
+
+  const saved = JSON.parse(localStorage.getItem('tcw.match'));
+  for (const computer of [{ player: 3, level: 'easy' }, { player: 2, level: 'godlike' }, 'yes']) {
+    localStorage.setItem('tcw.match', JSON.stringify({ ...saved, computer }));
+    assert.equal(readSavedMatch(), null);
+  }
+});
+
+test('a move the computer was still thinking about is dropped when the match changes', async () => {
+  const session = new LocalSession({ options, names, computer: { player: 1, level: 'hard' } });
+  const thinking = session.computerAction();
+  await session.send({ type: ACTION.RESIGN });
+  assert.equal(await thinking, null);
+});
+
+test('each level of the computer beats the one below it', () => {
+  for (const [strong, weak] of [['medium', 'easy'], ['hard', 'medium']]) {
+    let wins = 0;
+    for (let seed = 0; seed < 6; seed += 1) {
+      const first = 1 + (seed % 2);
+      const { winner } = playMatch({ options, seed, first, bots: [strong, weak] });
+      wins += winner === 1;
+    }
+    assert.ok(wins >= 4, `${strong} won ${wins} of 6 against ${weak}`);
+  }
 });

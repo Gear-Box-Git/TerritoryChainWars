@@ -1,7 +1,7 @@
 {
   "name": "territory-chain-wars",
   "version": "1.0.0",
-  "description": "Two-player strategy game of territory, supply lines and chain reactions. Hot-seat and LAN.",
+  "description": "Strategy game for one or two players, of territory, supply lines and chain reactions. Computer opponent, hot-seat and LAN.",
   "private": true,
   "type": "module",
   "engines": {

@@ -134,7 +134,7 @@
 .manual-fields { display: grid; gap: 1rem; }
 
 /* Internet games */
-.online { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 2rem; align-items: start; }
+.online { display: grid; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 2rem; align-items: start; }
 .online > .notice, .online > .hint { grid-column: 1 / -1; }
 .online-card { display: grid; gap: 1rem; justify-items: start; padding: 1.4rem 1.5rem 1.6rem; border-radius: 1.6rem; background: var(--table-raised); }
 .online-card h2 { font-size: 1.2rem; margin-bottom: -0.6rem; }

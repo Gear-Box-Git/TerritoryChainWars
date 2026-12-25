@@ -6,7 +6,7 @@ A strategy game for two players. Take ground, feed it energy, and set off chain 
 
 ## Play on Windows
 
-1. Get `TerritoryChainWars.exe`. Every run of the [Build workflow](../../actions/workflows/build.yml) has it attached under Artifacts.
+1. Download `TerritoryChainWars.exe` from the [latest release](../../releases/latest).
 2. Open it. There is nothing to install, and it needs no internet connection.
 3. The program is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 

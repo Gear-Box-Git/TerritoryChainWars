@@ -1,0 +1,46 @@
+:root {
+  --table: #16211d;
+  --table-deep: #101815;
+  --table-raised: #1f2d28;
+  --table-high: #2a3b35;
+  --line: #35463f;
+  --line-strong: #75877e;
+  --stone: #d9d4c5;
+  --stone-dim: #a9a697;
+  --ink: #f1ede1;
+  --ink-soft: #b4bcb2;
+  --ink-dark: #17201c;
+  --blue: #2f6fd6;
+  --blue-deep: #1b4390;
+  --blue-pale: #a9c8f7;
+  --red: #d8452e;
+  --red-deep: #8e2719;
+  --red-pale: #f8b8a8;
+  --amber: #f2b13c;
+
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', 'Segoe UI', sans-serif;
+  --radius: 0.4rem;
+  --lift: 0 0.1rem 0.15rem rgb(0 0 0 / 0.35), 0 0.5rem 1.2rem rgb(0 0 0 / 0.25);
+  --quick: 120ms ease-out;
+}
+
+/* Ownership colours, picked up by anything inside a [data-player] element. */
+[data-player='1'] {
+  --own: var(--blue);
+  --own-deep: var(--blue-deep);
+  --own-pale: var(--blue-pale);
+}
+
+[data-player='2'] {
+  --own: var(--red);
+  --own-deep: var(--red-deep);
+  --own-pale: var(--red-pale);
+}
+
+[data-player='0'],
+[data-player='3'] {
+  --own: var(--stone-dim);
+  --own-deep: var(--table-high);
+  --own-pale: var(--stone);
+}

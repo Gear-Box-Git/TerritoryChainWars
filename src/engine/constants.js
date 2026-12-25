@@ -42,6 +42,11 @@ export const RULES = Object.freeze({
   /** Income per turn from a supplied cell, by terrain. */
   PRODUCTION: Object.freeze({ normal: 0, resource: 1, fortress: 0, blocked: 0, base: 1 }),
   /**
+   * Extra resources in the second player's first income. Moving first is worth
+   * about as much; without this the first player wins some 60% of even matches.
+   */
+  SECOND_PLAYER_BONUS: 2,
+  /**
    * Backstop only. A base loses energy whenever it explodes, so on a connected
    * map every chain reaction ends on its own long before this.
    */

@@ -1,4 +1,4 @@
-import { NEUTRAL, RULES, TERRAIN } from './constants.js';
+import { BLUE, RED, RULES, TERRAIN } from './constants.js';
 
 /**
  * @typedef {Object} Cell
@@ -31,11 +31,23 @@ export function neighbours({ width, height, cells }, index) {
   return out;
 }
 
+/** `neighbours(...).length` without building the list; capacities are needed constantly. */
+function countNeighbours({ width, height, cells }, index) {
+  const { x, y } = cells[index];
+  const open = (n) => (cells[n].terrain === TERRAIN.BLOCKED ? 0 : 1);
+  return (
+    (y > 0 ? open(index - width) : 0) +
+    (x < width - 1 ? open(index + 1) : 0) +
+    (y < height - 1 ? open(index + width) : 0) +
+    (x > 0 ? open(index - 1) : 0)
+  );
+}
+
 export function capacityOf(state, index) {
   const cell = state.cells[index];
   if (cell.terrain === TERRAIN.BLOCKED) return 0;
   if (cell.terrain === TERRAIN.BASE) return RULES.BASE_CAPACITY;
-  const base = Math.max(RULES.MIN_CAPACITY, neighbours(state, index).length);
+  const base = Math.max(RULES.MIN_CAPACITY, countNeighbours(state, index));
   return base + cell.fort + (cell.terrain === TERRAIN.FORTRESS ? 1 : 0);
 }
 
@@ -55,12 +67,16 @@ export function suppliedCells(state, player) {
 
 /** Recomputes capacity, production and supply for every cell, in place. */
 export function refreshDerived(state) {
-  const supply = [null, suppliedCells(state, 1), suppliedCells(state, 2)];
-  state.cells.forEach((cell, i) => {
+  const { cells, bases } = state;
+  for (let i = 0; i < cells.length; i += 1) {
+    const cell = cells[i];
     cell.capacity = capacityOf(state, i);
     cell.production = RULES.PRODUCTION[cell.terrain];
-    cell.supplied = cell.owner !== NEUTRAL && supply[cell.owner].has(i);
-  });
+    cell.supplied = false;
+  }
+  for (const player of [BLUE, RED]) {
+    for (const i of suppliedCells(state, player)) cells[i].supplied = true;
+  }
 }
 
 /** Resources `player` will receive at the start of their next turn. */

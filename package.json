@@ -8,7 +8,11 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node src/server/main.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "build:win": "node tools/build/sea.js win",
+    "build:linux": "node tools/build/sea.js linux",
+    "build:web": "node tools/build/web.js",
+    "build:icon": "node tools/build/icon.js"
   },
   "dependencies": { "ws": "^8.23.4" },
   "devDependencies": { "esbuild": "^0.28.2", "postject": "1.0.0-alpha.6", "resedit": "^3.1.1" }

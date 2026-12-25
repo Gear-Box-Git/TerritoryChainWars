@@ -53,6 +53,7 @@ export function mapFor(options) {
 export function createGame(rawOptions, first = BLUE) {
   const options = cleanOptions(rawOptions);
   if (!options) throw new Error('Invalid match options');
+  if (first !== BLUE && first !== RED) throw new Error('Invalid starting player');
   const { width, height, terrain } = mapFor(options);
   const last = terrain.length - 1;
   const cells = terrain.map((t, i) => ({
@@ -104,6 +105,7 @@ export function whyIllegal(state, action, player = state.current) {
   const type = action?.type;
   if (typeof type !== 'string' || !Object.hasOwn(COST, type)) return no('unknown', 'Unknown action.');
   if (state.result) return no('over', 'The match is over.');
+  if (player !== BLUE && player !== RED) return no('turn', 'It is not your turn.');
   if (type === ACTION.RESIGN) return null;
   if (player !== state.current) return no('turn', 'It is not your turn.');
   if (type === ACTION.END) return null;
@@ -163,7 +165,7 @@ export function applyAction(state, action, player = state.current) {
   const problem = whyIllegal(state, action, player);
   if (problem) return { ok: false, ...problem };
 
-  const next = structuredClone(state);
+  const next = copyState(state);
   const events = [];
   const { type, index } = action;
 
@@ -212,6 +214,19 @@ export function applyAction(state, action, player = state.current) {
   return { ok: true, state: next, events };
 }
 
+/** Several times faster than structuredClone, which matters when a program searches moves. */
+function copyState(state) {
+  return {
+    ...state,
+    options: { ...state.options },
+    cells: state.cells.map((cell) => ({ ...cell })),
+    bases: [...state.bases],
+    resources: [...state.resources],
+    result: state.result && { ...state.result },
+    stats: state.stats.map((s) => s && { ...s }),
+  };
+}
+
 function attack(state, index, player, events) {
   const cell = state.cells[index];
   const from = neighbours(state, index).find(
@@ -235,6 +250,10 @@ function attack(state, index, player, events) {
  * Energy never grows here, and every cell of a connected map would have to
  * explode again and again in an endless chain, bases included. A base burns more
  * energy than it passes on, so the chain always runs dry.
+ *
+ * The order shapes the animation but not the outcome: a captured cell has lost its
+ * fort before it can explode, so each cell has one fixed capacity during a chain,
+ * and then every order leads to the same board. Neither side gains from it.
  */
 function react(state, start, events) {
   const { cells } = state;
@@ -295,8 +314,8 @@ function endTurn(state, events) {
   state.turn += 1;
   state.round = Math.ceil(state.turn / 2);
   state.ap = RULES.AP_PER_TURN;
-  // Each player opens with their starting resources; income begins on their second turn.
-  const income = state.turn > 2 ? incomeOf(state, state.current) : 0;
+  // The match opens without income for the first player. The second player is paid from their first turn.
+  const income = incomeOf(state, state.current) + (state.turn === 2 ? RULES.SECOND_PLAYER_BONUS : 0);
   state.resources[state.current] += income;
   events.push({ t: 'turn', player: state.current, turn: state.turn, round: state.round, income });
 }

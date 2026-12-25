@@ -3,14 +3,14 @@
 Plain JavaScript ES modules, no framework. The browser loads the source files as they are; a build step exists only for the Windows program.
 
 ```
-src/engine/   Rules. Pure, no I/O. Shared by the browser and the server.
+src/engine/   Rules, and the tables where two players meet. No I/O. Shared by the browser and the server.
 src/client/   The game in the browser.
   index.html
   app/        Screens, HUD, input, local matches, settings
   ai/         Computer opponent, also used by the balance simulator
   render/     Board drawing and animation (canvas)
   audio/      Synthesised sound (Web Audio)
-  net/        LAN matches
+  net/        LAN and internet matches
   styles/     CSS
   assets/     Fonts, icon
 src/server/   HTTP and WebSocket server, LAN discovery, launcher
@@ -18,7 +18,7 @@ tools/        Balance simulator, Windows build
 test/         node:test suites; test/e2e has browser scripts
 ```
 
-The server serves `src/client` at `/client/` and `src/engine` at `/engine/`, and redirects `/` to `/client/`. The client imports the engine through relative paths (`../../engine/index.js`). Nothing is loaded from the internet: the game must work on an offline LAN.
+The server serves `src/client` at `/client/` and `src/engine` at `/engine/`, and redirects `/` to `/client/`. The client imports the engine through relative paths (`../../engine/index.js`). Nothing is loaded from the internet: the game must work on an offline LAN. Only an internet match contacts outside services.
 
 ## Engine
 
@@ -52,18 +52,18 @@ Explosions with the same `wave` animate together. Waves are consecutive from 0.
 
 ### Session
 
-A match in progress, local or LAN. Both kinds extend `EventTarget` and look the same to the match screen.
+A match in progress: local, LAN or internet. All kinds extend `EventTarget` and look the same to the match screen.
 
 ```js
-session.kind         // 'local' | 'lan'
+session.kind         // 'local' | 'lan' | 'online'
 session.state        // current GameState
-session.you          // 1 or 2 on LAN; your side against the computer; 0 when two people share a PC
+session.you          // 1 or 2 against another PC; your side against the computer; 0 when two people share a PC
 session.names        // [null, 'Blue name', 'Red name']
 session.score        // [null, blueWins, redWins] for this series
 session.canAct()     // true if someone at this PC may act now
 session.send(action) // Promise<{ ok, code?, message? }>
 session.computer     // local only: null, or { player, level }
-session.canUndo()    // LAN: always false
+session.canUndo()    // against another PC: always false
 session.undo()       // Promise<{ ok }>
 session.rematch()    // the starting player alternates
 session.leave()
@@ -74,7 +74,7 @@ Events (`CustomEvent`, payload in `detail`):
 - `start` `{ state }`: a match began, a rematch included.
 - `update` `{ action, events, state }`: an action was played.
 - `sync` `{ state }`: show this state without animation (undo, reconnect).
-- `peer` `{ connected, rematch, left }`: LAN opponent status.
+- `peer` `{ connected, rematch, left }`: status of the opponent on another PC.
 - `link` `{ connected }`: this PC's own connection to the host.
 - `closed` `{ message }`: the match cannot go on.
 
@@ -95,6 +95,16 @@ remoteJoinUrl(hostAddressOrGame, { name, code }) // URL of the same page on anot
 ```
 
 A player who joins another PC moves their window to the host's own page. Both players then run the host's copy, so versions always match.
+
+### Internet matches
+
+`src/client/net/internet.js` exports `canPlayOnline()`, `hostOnline({ name, options })`, `joinOnline({ code, name })`, `resumeOnline()` and `spacedCode(code)`. The promises of the host, join and resume functions give the same `Lobby` as on a LAN, with `online` set.
+
+The host's page runs the `Rooms` that the server runs for a LAN match (`src/engine/rooms.js`). The host talks to it inside the page; the guest talks to it over a WebRTC data channel. `PeerSocket` in `peer.js` makes that channel look like a WebSocket, so `Link`, `Lobby` and the message protocol are the same for both kinds of match. The guest's page redials when the connection drops. The host's page keeps the room in `sessionStorage`, so it survives a reload.
+
+`broker.js` holds the addresses of the outside services. The game code is the host's name at the PeerJS broker, which passes one offer and one answer and hangs up on messages that do not look like those of the PeerJS library. There is no relay (TURN), so networks that block direct connections cannot play. To use another broker, change `SERVICE` there and the Content-Security-Policy in `src/server/app.js`.
+
+Each player runs their own copy of the game. Raise `VERSION` in `internet.js` whenever the messages or the rules change; unequal versions refuse to meet.
 
 ### Computer opponent
 
@@ -139,19 +149,29 @@ Overlay: `targets` is `[{ index, type }]` with an action type; `dim` shades ever
 
 ## Look
 
-A war-room table: a deep green-black table surface, tiles of pale stone, and enamel in cobalt blue and vermilion red. Energy orbs are glass beads lit from inside. Pieces have weight and cast soft shadows. Colour is saved for ownership, energy and danger. Avoid the usual neon-on-black science fiction look, gradients on text and glassy cards.
+A petri dish under a microscope. Two bacterial colonies, blue and rose, grow over pale agar in a glass dish on a mint bench. Cells of one side flow together inside a single membrane. Energy is nuclei: solid dots, with empty rings for the room that is left. A cell that one more nucleus would burst has golden, trembling nuclei and an amber ring. Explosions are cell division: daughter cells squeeze into the neighbours.
 
-Headings are Barlow Condensed and body text is Barlow, both bundled as woff2. CSS custom properties in `styles/tokens.css` are the source for colours; `render/theme.js` holds the canvas equivalents.
+| On the board | Drawn as |
+| --- | --- |
+| Base | White mother cell with flagella and a star |
+| Resource node | Amber sugar crystals |
+| Fortress | Violet hexagon with a rook |
+| Fortification | Violet capsule, double at level 2 |
+| Blocked | White antibiotic disc with a clear zone |
+| Supply | Pale threads between cells |
+| Cut off | Grey body with a broken link |
+
+Shapes are round and soft, with outlines in place of heavy shadows. Violet is for controls and fortification, amber for energy and warnings, blue and rose for ownership only.
+
+Headings are Comfortaa and body text is Nunito, both bundled as woff2. CSS custom properties in `styles/tokens.css` are the source for colours; `render/theme.js` holds the canvas equivalents.
 
 | Token | Value |
 | --- | --- |
-| `--table` | `#16211d` |
-| `--table-raised` | `#1f2d28` |
-| `--line` | `#35463f` |
-| `--stone` | `#d9d4c5` |
-| `--stone-dim` | `#a9a697` |
-| `--ink` | `#f1ede1` |
-| `--ink-soft` | `#b4bcb2` |
-| `--blue` / `--blue-deep` / `--blue-pale` | `#2f6fd6` / `#1b4390` / `#a9c8f7` |
-| `--red` / `--red-deep` / `--red-pale` | `#d8452e` / `#8e2719` / `#f8b8a8` |
-| `--amber` | `#f2b13c` (energy, resources, warnings) |
+| `--table` / `--table-raised` | `#cfe9e4` / `#f3fcfa` |
+| `--agar` | `#f3e6ad` |
+| `--ink` / `--ink-soft` | `#1b3a38` / `#46625f` |
+| `--accent` / `--on-accent` | `#7546ab` / `#ffffff` |
+| `--blue` / `--blue-deep` / `--blue-pale` | `#1d6fb8` / `#0c3f78` / `#7cc4ea` |
+| `--red` / `--red-deep` / `--red-pale` | `#c22f4d` / `#7a1030` / `#f79aa2` |
+| `--on-own` | `#ffffff` (text on `--own` and `--own-deep`) |
+| `--amber` | `#ffc02e` (energy, resources, warnings) |

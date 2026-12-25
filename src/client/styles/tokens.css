@@ -1,27 +1,32 @@
 :root {
-  --table: #16211d;
-  --table-deep: #101815;
-  --table-raised: #1f2d28;
-  --table-high: #2a3b35;
-  --line: #35463f;
-  --line-strong: #75877e;
-  --stone: #d9d4c5;
-  --stone-dim: #a9a697;
-  --ink: #f1ede1;
-  --ink-soft: #b4bcb2;
-  --ink-dark: #17201c;
-  --blue: #2f6fd6;
-  --blue-deep: #1b4390;
-  --blue-pale: #a9c8f7;
-  --red: #d8452e;
-  --red-deep: #8e2719;
-  --red-pale: #f8b8a8;
-  --amber: #f2b13c;
+  --table: #cfe9e4;
+  --table-deep: #ffffff;
+  --table-raised: #f3fcfa;
+  --table-high: #ffffff;
+  --line: #c3ded9;
+  --line-strong: #6f9691;
+  --agar: #f3e6ad;
+  --agar-deep: #cdb967;
+  --ink: #1b3a38;
+  --ink-soft: #46625f;
+  --accent: #7546ab;
+  --accent-deep: #56308a;
+  --accent-pale: #e8dcf6;
+  --on-accent: #ffffff;
+  --blue: #1d6fb8;
+  --blue-deep: #0c3f78;
+  --blue-pale: #7cc4ea;
+  --red: #c22f4d;
+  --red-deep: #7a1030;
+  --red-pale: #f79aa2;
+  --on-own: #ffffff;
+  --amber: #ffc02e;
+  --amber-deep: #8a5200;
 
-  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --body: 'Barlow', 'Segoe UI', sans-serif;
-  --radius: 0.4rem;
-  --lift: 0 0.1rem 0.15rem rgb(0 0 0 / 0.35), 0 0.5rem 1.2rem rgb(0 0 0 / 0.25);
+  --display: 'Comfortaa', 'Trebuchet MS', sans-serif;
+  --body: 'Nunito', 'Segoe UI', sans-serif;
+  --radius: 1.1rem;
+  --lift: 0 0.2rem 0.7rem rgb(31 90 90 / 0.28);
   --quick: 120ms ease-out;
 }
 
@@ -40,7 +45,7 @@
 
 [data-player='0'],
 [data-player='3'] {
-  --own: var(--stone-dim);
-  --own-deep: var(--table-high);
-  --own-pale: var(--stone);
+  --own: #5f7c79;
+  --own-deep: #2f4a47;
+  --own-pale: #dcebe8;
 }

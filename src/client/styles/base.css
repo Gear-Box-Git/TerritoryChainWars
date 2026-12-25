@@ -1,6 +1,6 @@
 /* One rem follows the window, so the panels keep their proportions beside the board. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-size: clamp(13px, min(6px + 1.25vh, 6px + 0.72vw), 25px);
 }
 
@@ -25,13 +25,13 @@ fieldset { border: 0; min-width: 0; }
 h1, h2, h3, h4 {
   font-family: var(--display);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
-h1 { font-size: 2.7rem; }
-h2 { font-size: 1.8rem; }
-h3 { font-size: 1.35rem; }
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.1rem; }
 
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -73,15 +73,15 @@ label:has(input:focus-visible) input { outline: none; }
 
 .notice {
   padding: 0.75rem 1rem;
-  border-left: 0.3rem solid var(--amber);
+  border: 2px solid var(--amber);
   background: var(--table-raised);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: var(--radius);
 }
 
-/* Buttons are tiles: a face, a thick lower edge, and they press down. */
+/* Buttons are soft capsules with a membrane around them. */
 .button {
   --face: var(--table-high);
-  --edge: #111a16;
+  --edge: var(--line);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,18 +91,18 @@ label:has(input:focus-visible) input { outline: none; }
   border: 0;
   border-radius: var(--radius);
   background: var(--face);
-  box-shadow: 0 0.2rem 0 var(--edge);
+  box-shadow: inset 0 0 0 2px var(--edge);
   font-weight: 600;
   text-align: center;
   text-decoration: none;
   transition: background-color var(--quick), transform var(--quick), box-shadow var(--quick);
 }
-.button:hover { --face: #34483f; }
-.button:active { transform: translateY(0.15rem); box-shadow: 0 0.05rem 0 var(--edge); }
-.button.primary { --face: var(--stone); --edge: #8d8a7c; color: var(--ink-dark); }
-.button.primary:hover { --face: #ebe7da; }
-.button.danger { --face: var(--red-deep); --edge: #4f140c; }
-.button.danger:hover { --face: #a52f1f; }
+.button:hover { --edge: var(--accent); }
+.button:active { transform: scale(0.97); }
+.button.primary { --face: var(--accent); --edge: var(--accent-deep); color: var(--on-accent); }
+.button.primary:hover { --face: var(--accent-deep); }
+.button.danger { --face: var(--red); --edge: var(--red-deep); color: var(--on-own); }
+.button.danger:hover { --face: var(--red-deep); }
 .button.quiet { background: none; box-shadow: none; color: var(--ink-soft); padding-inline: 0.6rem; }
 .button.quiet:hover { color: var(--ink); background: var(--table-raised); }
 .button:disabled { opacity: 0.45; cursor: default; transform: none; }
@@ -112,38 +112,38 @@ label:has(input:focus-visible) input { outline: none; }
 input[type='text'], input[type='number'] {
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--line-strong);
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--table-deep);
 }
-input::placeholder { color: #8c978f; }
+input::placeholder { color: var(--line-strong); }
 input[type='text']:focus-visible, input[type='number']:focus-visible { outline-offset: 0; }
 
 .segmented legend { margin-bottom: 0.35rem; }
 .segments {
   display: flex;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 2px solid var(--line-strong);
+  border-radius: 1.3rem;
   background: var(--table-deep);
   padding: 0.2rem;
   gap: 0.2rem;
 }
-.segments label { flex: 1; position: relative; cursor: pointer; border-radius: 0.25rem; }
+.segments label { flex: 1; position: relative; cursor: pointer; border-radius: 1rem; }
 .segments input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .segments span {
   display: block;
   padding: 0.45rem 0.6rem;
-  border-radius: 0.25rem;
+  border-radius: 1rem;
   text-align: center;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink-soft);
   white-space: nowrap;
 }
 .segments label:hover span { color: var(--ink); }
-.segments input:checked + span { background: var(--stone); color: var(--ink-dark); font-weight: 600; }
+.segments input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
-input[type='range'] { width: 100%; height: 1.75rem; margin: 0; accent-color: var(--stone); cursor: pointer; }
+input[type='range'] { width: 100%; height: 1.75rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
 
 .switch { display: flex; gap: 1rem; align-items: center; justify-content: space-between; cursor: pointer; }
 .switch strong { display: block; font-weight: 600; }
@@ -169,20 +169,20 @@ input[type='range'] { width: 100%; height: 1.75rem; margin: 0; accent-color: var
   background: var(--ink-soft);
   transition: transform var(--quick);
 }
-.switch input:checked { background: var(--stone); }
-.switch input:checked::before { background: var(--ink-dark); transform: translateX(1.35rem); }
+.switch input:checked { background: var(--accent); border-color: var(--accent); }
+.switch input:checked::before { background: var(--on-accent); transform: translateX(1.35rem); }
 
 dialog {
   width: min(34rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: 1.6rem;
   background: var(--table-raised);
   color: var(--ink);
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55);
+  box-shadow: 0 1.5rem 4rem rgb(16 50 48 / 0.4);
 }
-dialog::backdrop { background: rgb(8 12 10 / 0.72); }
+dialog::backdrop { background: rgb(27 58 56 / 0.55); }
 dialog.wide { width: min(56rem, calc(100vw - 2rem)); }
 .dialog-head {
   position: sticky;

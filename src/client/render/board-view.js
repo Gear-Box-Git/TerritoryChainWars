@@ -3,7 +3,6 @@ import { beadRing, isCritical } from './beads.js';
 import { choreograph } from './choreography.js';
 import { Effects, easeOut } from './effects.js';
 import { drawOverlay } from './overlay.js';
-import { roundedRect } from './shapes.js';
 import { Sprites } from './sprites.js';
 import { COLOR, HEADING_FONT, alpha } from './theme.js';
 import { beadLook } from './tiles.js';
@@ -13,12 +12,12 @@ import { paintInlay, paintTray } from './tray.js';
 export { drawMapThumbnail } from './thumbnail.js';
 
 const TILE_VARIANTS = 6;
-const FLIP = 260;
+const TURN = 280;
 const POP = 200;
 const FADE = 160;
 const INLAY = 420;
-/** Time between frames when only the gentle danger pulse is running. */
-const PULSE_FRAME = 66;
+/** Time between frames when the nuclei only drift and nothing else moves. */
+const IDLE_FRAME = 60;
 /** Without a frame for this long, the browser has stopped drawing this page. */
 const STALLED = 700;
 
@@ -47,7 +46,7 @@ export class BoardView {
   #sceneStale = true;
   #fade = null;
 
-  /** Movement of single tiles: index -> { flip, pop, hop, swell }. */
+  /** Movement of single cells: index -> { turn, pop, throb, swell }. */
   #motion = new Map();
   #inlay = { player: 1, start: -Infinity };
 
@@ -57,7 +56,7 @@ export class BoardView {
   #lastFrame = 0;
   #wasMoving = false;
   #request = 0;
-  #pulseTimer = 0;
+  #idleTimer = 0;
   #watchdog = 0;
   #observer = null;
   #destroyed = false;
@@ -218,7 +217,7 @@ export class BoardView {
   /** Middle of a cell in canvas pixels. */
   centre(index) {
     const { x, y } = this.#corner(index);
-    return { x: x + this.u / 2, y: y + this.u * 0.485 };
+    return { x: x + this.u / 2, y: y + this.u * 0.5 };
   }
 
   change(index, values) {
@@ -226,19 +225,20 @@ export class BoardView {
     this.#sceneStale = true;
   }
 
-  /** Changes a tile by turning it over. */
+  /** Changes a cell: the old one shrivels and the new one grows in its place. */
   capture(now, index, values) {
-    const old = { ...this.cells[index], look: this.#lookOf(index) };
+    const old = { ...this.cells[index], look: { ...this.#lookOf(index), links: 0, notches: 0 } };
     this.change(index, values);
-    this.#move(index, { flip: { start: now, length: FLIP, old }, swell: null });
+    this.#move(index, { turn: { start: now, length: TURN, old }, swell: null });
   }
 
   pop(now, index) {
     this.#move(index, { pop: { start: now, length: POP } });
   }
 
-  hop(now, index, height, length) {
-    this.#move(index, { hop: { start: now, length, height } });
+  /** A cell swells or shrinks by `size` for a moment. */
+  throb(now, index, size, length) {
+    this.#move(index, { throb: { start: now, length, size } });
   }
 
   /** A tile about to explode strains for a moment. */
@@ -348,9 +348,9 @@ export class BoardView {
 
   #cancelFrame() {
     cancelAnimationFrame(this.#request);
-    clearTimeout(this.#pulseTimer);
+    clearTimeout(this.#idleTimer);
     this.#request = 0;
-    this.#pulseTimer = 0;
+    this.#idleTimer = 0;
   }
 
   #frame = (now) => {
@@ -367,10 +367,10 @@ export class BoardView {
   };
 
   #schedule() {
-    clearTimeout(this.#pulseTimer);
+    clearTimeout(this.#idleTimer);
     if (this.#moving) this.#invalidate();
-    else if (!this.reduced && this.cells.some(isCritical)) {
-      this.#pulseTimer = setTimeout(() => this.#invalidate(), PULSE_FRAME);
+    else if (!this.reduced && this.cells.some((cell) => cell.owner)) {
+      this.#idleTimer = setTimeout(() => this.#invalidate(), IDLE_FRAME);
     }
   }
 
@@ -391,13 +391,15 @@ export class BoardView {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
     const shake = this.fx.shakeOffset(clock);
-    ctx.translate(shake.x, shake.y);
+    // Whole pixels, or seams would show inside the colonies.
+    ctx.translate(Math.round(shake.x), Math.round(shake.y));
 
     if (this.#motion.size) this.#paintBoard(ctx);
     else {
       this.#paintScene();
       ctx.drawImage(this.#scene, 0, 0);
     }
+    if (!this.reduced) this.#drawLivingBeads(ctx, now);
     if (this.#fade) {
       const t = (clock - this.#fade.start) / FADE;
       if (t < 1) {
@@ -429,7 +431,7 @@ export class BoardView {
   #paintBoard(ctx) {
     ctx.drawImage(this.#trayImage, 0, 0);
     this.cells.forEach((_, i) => {
-      if (!this.#motion.has(i)) this.#drawCell(ctx, i);
+      if (!this.#motion.has(i)) this.#drawCell(ctx, i, this.reduced);
     });
     for (const i of this.#motion.keys()) this.#drawCell(ctx, i);
   }
@@ -438,11 +440,14 @@ export class BoardView {
     const { cells } = this;
     const cell = cells[index];
     const { width } = this.#state;
+    const loose = this.#turning(index);
     const joins = (dx, dy) => {
+      if (loose) return false;
       const column = (index % width) + dx;
       if (column < 0 || column >= width) return false;
-      const other = cells[index + dx + dy * width];
-      return other?.owner === cell.owner && other.supplied === cell.supplied;
+      const at = index + dx + dy * width;
+      const other = cells[at];
+      return !this.#turning(at) && other?.owner === cell.owner && other.supplied === cell.supplied;
     };
     let [links, notches] = [0, 0];
     if (cell.owner) {
@@ -467,35 +472,36 @@ export class BoardView {
     };
   }
 
-  #drawCell(ctx, index) {
+  /** @param {boolean} nuclei False leaves them out, to be drawn on every frame instead. */
+  #drawCell(ctx, index, nuclei = true) {
     const { x, y } = this.#corner(index);
     const motion = this.#motion.get(index);
     if (!motion) {
       this.#sprites.tile(ctx, this.#lookOf(index), x, y);
-      this.#drawBeads(ctx, this.cells[index], x, y);
+      this.#drawBeads(ctx, this.cells[index], x, y, { nuclei });
       return;
     }
     const { u } = this;
     const at = (part) => (part ? Math.min(1, Math.max(0, (this.#clock - part.start) / part.length)) : 1);
     let cell = this.cells[index];
     let look = this.#lookOf(index);
-    let [stretch, scale, lift] = [1, 1, 0];
-    if (motion.flip) {
-      const t = at(motion.flip);
-      stretch = Math.max(0.03, Math.abs(Math.cos(t * Math.PI)));
-      lift += Math.sin(t * Math.PI) * 0.14;
-      if (t < 0.5) {
-        cell = motion.flip.old;
-        look = motion.flip.old.look;
+    let scale = 1;
+    if (motion.turn) {
+      const t = at(motion.turn);
+      // Down to a speck, then up a little past full size.
+      scale = t < 0.4 ? 1 - 0.75 * (t / 0.4) : 0.25 + 0.75 * easeOut((t - 0.4) / 0.6) + 0.08 * Math.sin(((t - 0.4) / 0.6) * Math.PI);
+      if (t < 0.4) {
+        cell = motion.turn.old;
+        look = motion.turn.old.look;
       }
     }
-    if (motion.hop) lift += Math.sin(at(motion.hop) * Math.PI) * motion.hop.height;
-    if (motion.swell) scale += 0.09 * at(motion.swell);
+    if (motion.throb) scale += Math.sin(at(motion.throb) * Math.PI) * motion.throb.size;
+    if (motion.swell) scale += 0.12 * at(motion.swell);
     ctx.save();
-    ctx.translate(x + u / 2, y + u / 2 - lift * u);
-    ctx.scale(stretch * scale, scale);
+    ctx.translate(x + u / 2, y + u / 2);
+    ctx.scale(scale, scale);
     this.#sprites.tile(ctx, look, -u / 2, -u / 2);
-    this.#drawBeads(ctx, cell, -u / 2, -u / 2, at(motion.pop));
+    this.#drawBeads(ctx, cell, -u / 2, -u / 2, { pop: at(motion.pop) });
     ctx.restore();
   }
 
@@ -504,13 +510,24 @@ export class BoardView {
     const { cells: present } = this;
     this.cells = cells;
     ctx.save();
-    ctx.globalAlpha = 0.82;
+    ctx.globalAlpha = 0.92;
     this.#drawCell(ctx, index);
     ctx.restore();
     this.cells = present;
   }
 
-  #drawBeads(ctx, cell, x, y, pop = 1) {
+  /** Nuclei drift a little all the time, and tremble when one more would burst the cell. */
+  #drawLivingBeads(ctx, now) {
+    this.cells.forEach((cell, i) => {
+      if (!cell.owner || this.#motion.has(i)) return;
+      const { x, y } = this.#corner(i);
+      const [pace, size] = isCritical(cell) ? [95, 0.02] : [430, 0.014];
+      const drift = (k) => [Math.sin(now / pace + k * 2 + i) * size, Math.cos(now / pace + k * 3 + i * 1.7) * size];
+      this.#drawBeads(ctx, cell, x, y, { sockets: false, drift });
+    });
+  }
+
+  #drawBeads(ctx, cell, x, y, { pop = 1, nuclei = true, sockets = true, drift = null }) {
     if (cell.terrain === TERRAIN.BLOCKED) return;
     const { u } = this;
     const energy = Math.max(0, cell.energy);
@@ -518,20 +535,22 @@ export class BoardView {
     const r = radius * u;
     const look = beadLook(cell.owner, cell.supplied, isCritical(cell));
     places.forEach((place, i) => {
-      const [px, py] = [x + u * (0.5 + place.x), y + u * (0.485 + place.y)];
-      if (i >= energy) this.#sprites.socket(ctx, cell.owner, cell.supplied, r, px, py);
-      else {
+      const [dx, dy] = drift ? drift(i) : [0, 0];
+      const [px, py] = [x + u * (0.5 + place.x + dx), y + u * (0.5 + place.y + dy)];
+      if (i >= energy) {
+        if (sockets) this.#sprites.socket(ctx, cell.owner, cell.supplied, r, px, py);
+      } else if (nuclei) {
         const newest = i === Math.min(energy, places.length) - 1;
         this.#sprites.bead(ctx, look, r, px, py, newest ? 1 + 0.55 * (1 - pop) : 1);
       }
     });
-    if (energy > places.length) {
+    if (nuclei && energy > places.length) {
       ctx.save();
-      ctx.font = `700 ${u * 0.34}px ${HEADING_FONT}`;
+      ctx.font = `700 ${u * 0.28}px ${HEADING_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = u * 0.07;
-      ctx.strokeStyle = COLOR.shadow;
+      ctx.strokeStyle = COLOR.paper;
       ctx.strokeText(energy, x + u / 2, y + u / 2);
       ctx.fillStyle = COLOR.ink;
       ctx.fillText(energy, x + u / 2, y + u / 2);
@@ -539,21 +558,20 @@ export class BoardView {
     }
   }
 
-  /** The slow amber pulse on tiles that one more orb would set off. */
+  /** The slow amber pulse around cells that one more orb would set off. */
   #drawDanger(ctx, now) {
     const { u } = this;
     const strength = this.reduced ? 0.85 : 0.7 + 0.3 * Math.sin(now / 330);
     this.cells.forEach((cell, i) => {
       if (!isCritical(cell) || this.#motion.has(i)) return;
       const { x, y } = this.#corner(i);
-      const inset = u * (cell.fort ? 0.025 : 0.09);
-      const size = u - inset * 2;
-      roundedRect(ctx, x + inset, y + inset, size, size - u * 0.02, u * 0.09);
-      ctx.strokeStyle = alpha(COLOR.amber, 0.28 * strength);
-      ctx.lineWidth = u * 0.13;
+      ctx.beginPath();
+      ctx.arc(x + u / 2, y + u / 2, u * (cell.terrain === TERRAIN.BASE ? 0.46 : 0.4), 0, Math.PI * 2);
+      ctx.strokeStyle = alpha(COLOR.amberDeep, 0.4 * strength);
+      ctx.lineWidth = Math.max(2 * this.#dpr, u * 0.055);
       ctx.stroke();
       ctx.strokeStyle = alpha(COLOR.amber, strength);
-      ctx.lineWidth = Math.max(1.5 * this.#dpr, u * 0.045);
+      ctx.lineWidth = Math.max(1.2 * this.#dpr, u * 0.032);
       ctx.stroke();
     });
   }
@@ -562,6 +580,12 @@ export class BoardView {
 
   #move(index, parts) {
     this.#motion.set(index, { ...this.#motion.get(index), ...parts });
+  }
+
+  /** A cell that changes hands is on its own until it has grown to full size. */
+  #turning(index) {
+    const turn = this.#motion.get(index)?.turn;
+    return Boolean(turn) && this.#clock < turn.start + turn.length;
   }
 
   #dropFinishedMotion() {

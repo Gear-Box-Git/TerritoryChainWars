@@ -139,19 +139,29 @@ Overlay: `targets` is `[{ index, type }]` with an action type; `dim` shades ever
 
 ## Look
 
-A war-room table: a deep green-black table surface, tiles of pale stone, and enamel in cobalt blue and vermilion red. Energy orbs are glass beads lit from inside. Pieces have weight and cast soft shadows. Colour is saved for ownership, energy and danger. Avoid the usual neon-on-black science fiction look, gradients on text and glassy cards.
+A petri dish under a microscope. Two bacterial colonies, blue and rose, grow over pale agar in a glass dish on a mint bench. Cells of one side flow together inside a single membrane. Energy is nuclei: solid dots, with empty rings for the room that is left. A cell that one more nucleus would burst has golden, trembling nuclei and an amber ring. Explosions are cell division: daughter cells squeeze into the neighbours.
 
-Headings are Barlow Condensed and body text is Barlow, both bundled as woff2. CSS custom properties in `styles/tokens.css` are the source for colours; `render/theme.js` holds the canvas equivalents.
+| On the board | Drawn as |
+| --- | --- |
+| Base | White mother cell with flagella and a star |
+| Resource node | Amber sugar crystals |
+| Fortress | Violet hexagon with a rook |
+| Fortification | Violet capsule, double at level 2 |
+| Blocked | White antibiotic disc with a clear zone |
+| Supply | Pale threads between cells |
+| Cut off | Grey body with a broken link |
+
+Shapes are round and soft, with outlines in place of heavy shadows. Violet is for controls and fortification, amber for energy and warnings, blue and rose for ownership only.
+
+Headings are Comfortaa and body text is Nunito, both bundled as woff2. CSS custom properties in `styles/tokens.css` are the source for colours; `render/theme.js` holds the canvas equivalents.
 
 | Token | Value |
 | --- | --- |
-| `--table` | `#16211d` |
-| `--table-raised` | `#1f2d28` |
-| `--line` | `#35463f` |
-| `--stone` | `#d9d4c5` |
-| `--stone-dim` | `#a9a697` |
-| `--ink` | `#f1ede1` |
-| `--ink-soft` | `#b4bcb2` |
-| `--blue` / `--blue-deep` / `--blue-pale` | `#2f6fd6` / `#1b4390` / `#a9c8f7` |
-| `--red` / `--red-deep` / `--red-pale` | `#d8452e` / `#8e2719` / `#f8b8a8` |
-| `--amber` | `#f2b13c` (energy, resources, warnings) |
+| `--table` / `--table-raised` | `#cfe9e4` / `#f3fcfa` |
+| `--agar` | `#f3e6ad` |
+| `--ink` / `--ink-soft` | `#1b3a38` / `#46625f` |
+| `--accent` / `--on-accent` | `#7546ab` / `#ffffff` |
+| `--blue` / `--blue-deep` / `--blue-pale` | `#1d6fb8` / `#0c3f78` / `#7cc4ea` |
+| `--red` / `--red-deep` / `--red-pale` | `#c22f4d` / `#7a1030` / `#f79aa2` |
+| `--on-own` | `#ffffff` (text on `--own` and `--own-deep`) |
+| `--amber` | `#ffc02e` (energy, resources, warnings) |

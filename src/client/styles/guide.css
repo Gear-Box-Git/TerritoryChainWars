@@ -1,6 +1,6 @@
 .guide { display: grid; gap: 2.4rem; }
 .guide-part { display: grid; gap: 0.8rem; }
-.guide-part h3 { font-size: 1.7rem; }
+.guide-part h3 { font-size: 1.3rem; }
 .guide-part > p { max-width: 42rem; text-wrap: pretty; }
 .picture { width: calc(var(--columns) * 3.4rem); aspect-ratio: var(--columns) / var(--rows); flex: none; }
 .picture canvas { width: 100%; height: 100%; }

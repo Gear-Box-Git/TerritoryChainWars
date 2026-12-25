@@ -1,6 +1,6 @@
 import { TERRAIN } from '../../engine/index.js';
 import { COLOR, PLAYER } from './theme.js';
-import { chipColors } from './effects.js';
+import { dropletColors } from './effects.js';
 import { orbsSpent } from './timeline.js';
 
 /** Chains shorter than this do not show a counter. */
@@ -39,7 +39,7 @@ const burn = (stage, event, spent) => {
   stage.change(event.index, { energy: cell.energy - spent.get(event), owner: event.player });
 };
 
-/** The new contents of a tile that an explosion or an attack has taken. */
+/** The new contents of a cell that an explosion or an attack has taken. */
 const taken = (player, energy, capacity) => ({ owner: player, energy, capacity, fort: 0, supplied: true });
 
 const applySupply = (stage, { cut, linked }) => {
@@ -64,17 +64,17 @@ const scenesInMotion = {
     add(land, (now) => {
       stage.change(index, { energy });
       stage.pop(now, index);
-      stage.fx.ring(now, stage.centre(index), { u: stage.u, color: PLAYER[player].pale, reach: 0.35, length: 260, width: 0.04 });
+      stage.fx.ring(now, stage.centre(index), { u: stage.u, color: PLAYER[player].main, reach: 0.3, length: 260, width: 0.04 });
       stage.cue('charge');
     });
   },
 
   fortify({ stage, step, event, add }) {
     const { index, fort, capacity } = event;
-    add(0, (now) => stage.fx.clamp(now, stage.centre(index), { u: stage.u, color: COLOR.ink, length: step.length * 0.8 }));
+    add(0, (now) => stage.fx.clamp(now, stage.centre(index), { u: stage.u, color: COLOR.violet, length: step.length * 0.8 }));
     add(step.length * 0.5, (now) => {
       stage.change(index, { fort, capacity });
-      stage.hop(now, index, 0.06, 200);
+      stage.throb(now, index, 0.1, 240);
       stage.cue('fortify');
     });
   },
@@ -82,16 +82,16 @@ const scenesInMotion = {
   attack({ stage, step, event: { index, from, player, captured, energy }, add }) {
     const victim = stage.cells[index].owner;
     add(0, (now) => {
-      stage.fx.strike(now, stage.centre(from), stage.centre(index), { u: stage.u, color: PLAYER[player].pale });
+      stage.fx.strike(now, stage.centre(from), stage.centre(index), { u: stage.u, color: PLAYER[player].main });
       stage.cue('attack');
     });
     add(110, (now) => {
       const at = stage.centre(index);
-      stage.fx.chips(now, at, { u: stage.u, colors: chipColors(victim), count: captured ? 16 : 9, speed: 0.8 });
+      stage.fx.droplets(now, at, { u: stage.u, colors: dropletColors(victim), count: captured ? 16 : 9, speed: 0.8 });
       stage.fx.shake(now, stage.u * 0.02);
       if (!captured) {
         stage.change(index, { energy });
-        stage.hop(now, index, -0.05, 180);
+        stage.throb(now, index, -0.05, 180);
       }
     });
     if (captured) {
@@ -110,12 +110,12 @@ const scenesInMotion = {
         const at = stage.centre(event.index);
         burn(stage, event, spent);
         stage.still(event.index);
-        const { pale } = PLAYER[event.player];
-        fx.glow(now, event.index, at, { u, color: COLOR.amber, opacity: busy > 12 ? 0.35 : 0.7 });
-        fx.ring(now, at, { u, color: pale, reach: 0.85, opacity: busy > 12 ? 0.5 : 0.8 });
-        fx.chips(now, at, { u, colors: chipColors(event.player), count: busy > 12 ? 4 : 9 });
+        const { main } = PLAYER[event.player];
+        fx.glow(now, event.index, at, { u, color: COLOR.paper, opacity: busy > 12 ? 0.5 : 0.9 });
+        fx.ring(now, at, { u, color: main, reach: 0.75, opacity: busy > 12 ? 0.5 : 0.8 });
+        fx.droplets(now, at, { u, colors: dropletColors(event.player), count: busy > 12 ? 4 : 9 });
         for (const to of event.to) {
-          fx.flight(now, at, stage.centre(to.index), { u, look: event.player, length: step.length });
+          fx.flight(now, at, stage.centre(to.index), { u, player: event.player, length: step.length });
         }
       }
       fx.shake(now, u * 0.012 * Math.min(5, 1 + step.total / 6));
@@ -152,10 +152,10 @@ const scenesInMotion = {
     add(0, (now) => {
       applySupply(stage, event);
       if (!step.length) return;
-      for (const i of event.cut) stage.hop(now, i, -0.07, 300);
+      for (const i of event.cut) stage.throb(now, i, -0.07, 300);
       for (const i of event.linked) {
-        stage.hop(now, i, 0.07, 300);
-        stage.fx.clamp(now, stage.centre(i), { u: stage.u, color: COLOR.ink, from: 1.2 });
+        stage.throb(now, i, 0.07, 300);
+        stage.fx.clamp(now, stage.centre(i), { u: stage.u, color: COLOR.paper, from: 1.2 });
       }
       if (event.cut.length) stage.cue('cut');
     });
@@ -168,7 +168,7 @@ const scenesInMotion = {
         stage.cells.forEach((cell, i) => {
           const pays = cell.terrain === TERRAIN.RESOURCE || cell.terrain === TERRAIN.BASE;
           if (!pays || cell.owner !== player || !cell.supplied) return;
-          stage.fx.ring(now, stage.centre(i), { u: stage.u, color: COLOR.amber, reach: 0.35, length: 520, width: 0.05 });
+          stage.fx.ring(now, stage.centre(i), { u: stage.u, color: COLOR.amberDeep, reach: 0.35, length: 520, width: 0.05 });
         });
       }
       stage.cue('turn', { player });
@@ -183,18 +183,18 @@ const scenesInMotion = {
       const { u, fx } = stage;
       const at = stage.centre(centre);
       if (reason === 'base') {
-        fx.chips(now, at, { u, colors: [...chipColors(winner), ...chipColors(3 - winner)], count: 110, speed: 2.4 });
+        fx.droplets(now, at, { u, colors: [...dropletColors(winner), ...dropletColors(3 - winner)], count: 110, speed: 2.4 });
         fx.shake(now, u * 0.07);
       }
       fx.glow(now, 'finale', at, { u, color: PLAYER[winner].main, reach: 4, length: 1300, opacity: 0.9 });
       for (let i = 0; i < 4; i += 1) {
-        fx.ring(now + i * 190, at, { u, color: i % 2 ? COLOR.ink : PLAYER[winner].pale, reach: 5 + i * 3.5, length: 1100, width: 0.16, opacity: 0.75 });
+        fx.ring(now + i * 190, at, { u, color: i % 2 ? COLOR.paper : PLAYER[winner].main, reach: 5 + i * 3.5, length: 1100, width: 0.16, opacity: 0.75 });
       }
-      // The winner's ground lifts in a wave that runs out from the base.
+      // The winner's colony swells in a wave that runs out from the base.
       stage.cells.forEach((cell, i) => {
         if (cell.owner !== winner) return;
         const away = Math.hypot(cell.x - stage.cells[centre].x, cell.y - stage.cells[centre].y);
-        stage.hop(now + 120 + away * 62, i, 0.2, 420);
+        stage.throb(now + 120 + away * 62, i, 0.16, 420);
       });
     });
   },

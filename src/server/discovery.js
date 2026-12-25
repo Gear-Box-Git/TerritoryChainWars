@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import dgram from 'node:dgram';
 import { MAPS, RANDOM_MAP_ID } from '../engine/index.js';
 import { lanAddresses, plainAddress } from './network.js';
-import { cleanName, isPlainObject } from './text.js';
+import { cleanName, isPlainObject } from '../engine/text.js';
 
 export const DISCOVERY_PORT = 4748;
 const MAGIC = 'territory-chain-wars/1';

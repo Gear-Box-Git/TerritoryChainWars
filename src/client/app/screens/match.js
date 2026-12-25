@@ -19,10 +19,10 @@ const COMPUTER_PAUSE = 450;
 const COMPUTER_PAUSE_STILL = 1000;
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
-/** The match itself, for a local or a LAN session alike. */
+/** The match itself, for a local, LAN or internet session alike. */
 export function matchScreen(app, { session, resumed = false }) {
   const { settings, audio } = app;
-  const lan = session.kind === 'lan';
+  const remote = session.kind !== 'local';
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -52,7 +52,7 @@ export function matchScreen(app, { session, resumed = false }) {
   const panels = [null, playerPanel(1), playerPanel(2)];
   const territory = territoryBar();
   const log = logPanel({ onPoint: pointAt });
-  const orders = ordersPanel({ onTool: chooseTool, onEnd: endTurn, onUndo: undo, canUndo: !lan });
+  const orders = ordersPanel({ onTool: chooseTool, onEnd: endTurn, onUndo: undo, canUndo: !remote });
   const inspector = inspectorPanel();
   const orderSlot = h('div', { class: 'order-slot' }, orders.el);
 
@@ -251,7 +251,7 @@ export function matchScreen(app, { session, resumed = false }) {
   }
 
   function peerNote(player) {
-    if (!lan || player === session.you) return '';
+    if (!remote || player === session.you) return '';
     if (peer.left) return 'Left the match';
     return peer.connected ? '' : 'Disconnected';
   }
@@ -391,7 +391,7 @@ export function matchScreen(app, { session, resumed = false }) {
       async onRematch() {
         rematchAsked = true;
         const asked = session.rematch();
-        if (!lan) return;
+        if (!remote) return;
         updateLinks();
         const { ok } = await asked;
         if (ok || signal.aborted) return;

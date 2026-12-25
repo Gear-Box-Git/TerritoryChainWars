@@ -21,7 +21,8 @@ export function socketUrl(path = '/ws') {
 }
 
 /**
- * One connection to the server that heals itself.
+ * One connection to the host that heals itself. `open()` returns a WebSocket, or an
+ * object that acts like one, such as a PeerSocket.
  *
  * `greet()` returns the request that takes the seat; it is sent on every new
  * connection. Events: `welcome` (the seat is ours, `detail` is the answer),
@@ -30,6 +31,9 @@ export function socketUrl(path = '/ws') {
 export class Link extends EventTarget {
   connected = false;
   #greet;
+  #open;
+  #connectMs;
+  #retryMs;
   #socket = null;
   #pending = new Map();
   #nextId = 1;
@@ -40,9 +44,12 @@ export class Link extends EventTarget {
   #retry = 0;
   #pinger = 0;
 
-  constructor(greet) {
+  constructor(greet, { open, connectMs = CONNECT_MS, retryMs = RETRY_MS }) {
     super();
     this.#greet = greet;
+    this.#open = open;
+    this.#connectMs = connectMs;
+    this.#retryMs = retryMs;
     this.#connect();
     globalThis.addEventListener?.('online', this.#hurry);
     globalThis.document?.addEventListener('visibilitychange', this.#hurry);
@@ -72,13 +79,13 @@ export class Link extends EventTarget {
   #connect() {
     let socket;
     try {
-      socket = new WebSocket(socketUrl());
+      socket = this.#open();
     } catch {
       setTimeout(() => this.#end('The host could not be reached.'));
       return;
     }
     this.#socket = socket;
-    const timeout = setTimeout(() => this.#dropped(socket), CONNECT_MS);
+    const timeout = setTimeout(() => this.#dropped(socket), this.#connectMs);
     socket.onopen = async () => {
       if (socket !== this.#socket) return;
       let unheard = 0;
@@ -118,11 +125,11 @@ export class Link extends EventTarget {
         waiting.forEach(receive);
       });
     };
-    socket.onclose = ({ code }) => {
+    socket.onclose = ({ code, problem }) => {
       clearTimeout(timeout);
       if (socket !== this.#socket) return;
       if (FINAL[code]) this.#end(FINAL[code]);
-      else this.#dropped(socket);
+      else this.#dropped(socket, problem);
     };
   }
 
@@ -139,17 +146,18 @@ export class Link extends EventTarget {
     }
   }
 
-  #dropped(socket) {
+  /** `problem` says in words why the connection never came about, if that is known. */
+  #dropped(socket, problem) {
     if (socket !== this.#socket) return;
     this.#release();
-    if (!this.#welcomed) return void this.#end('The host could not be reached.');
+    if (!this.#welcomed) return void this.#end(problem ?? 'The host could not be reached.');
     const wasConnected = this.connected;
     this.connected = false;
     this.#lostAt ||= Date.now();
     if (wasConnected) this.#emit('lost');
     if (this.#ended) return; // A listener left the game.
     if (Date.now() - this.#lostAt > GIVE_UP_MS) return void this.#end('The connection to the host was lost.');
-    const wait = RETRY_MS[Math.min(this.#tries, RETRY_MS.length - 1)];
+    const wait = this.#retryMs[Math.min(this.#tries, this.#retryMs.length - 1)];
     this.#tries += 1;
     this.#retry = setTimeout(() => this.#connect(), wait * (0.8 + Math.random() * 0.4));
   }

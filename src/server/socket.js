@@ -1,6 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { isOwnAddress, plainAddress } from './network.js';
-import { isPlainObject } from './text.js';
+import { isPlainObject } from '../engine/text.js';
 
 export const SOCKET_LIMITS = Object.freeze({
   messageBytes: 4096,
@@ -142,25 +142,7 @@ export function attachSockets(server, rooms, { checkRequest, limits: custom = {}
 
   function handle(conn, message) {
     if (conn.presence) return { ok: false, code: 'unknown', message: 'Unknown request.' };
-    if (['host', 'join', 'resume'].includes(message.t) && conn.seat) {
-      return { ok: false, code: 'seated', message: 'You are already in a game.' };
-    }
-    switch (message.t) {
-      case 'host':
-        return rooms.host(conn, { name: message.name, options: message.options, address: conn.address });
-      case 'join':
-        return rooms.join(conn, message);
-      case 'resume':
-        return rooms.resume(conn, message);
-      case 'act':
-        return rooms.act(conn, message.action);
-      case 'rematch':
-        return rooms.rematch(conn);
-      case 'leave':
-        return rooms.leave(conn);
-      default:
-        return { ok: false, code: 'unknown', message: 'Unknown request.' };
-    }
+    return rooms.request(conn, message);
   }
 
   const heartbeat = setInterval(() => {

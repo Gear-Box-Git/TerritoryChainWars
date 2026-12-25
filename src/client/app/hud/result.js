@@ -43,7 +43,7 @@ export function resultPanel(session, { onRematch, onLeave, leaveLabel }) {
   return {
     el,
     headline,
-    /** Shows where both players stand on a rematch (LAN only). */
+    /** Shows where both players stand on a rematch (LAN and internet only). */
     setRematch({ asked, wanted, gone }, opponent) {
       rematch.disabled = asked || gone;
       if (gone) status.textContent = `${opponent} has left.`;

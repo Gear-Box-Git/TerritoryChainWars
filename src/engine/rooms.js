@@ -1,13 +1,12 @@
-import { randomBytes, randomInt } from 'node:crypto';
-import { applyAction, cleanOptions, createGame, MAPS, RANDOM_MAP_ID } from '../engine/index.js';
+import { applyAction, cleanOptions, createGame, MAPS, RANDOM_MAP_ID } from './index.js';
 import { cleanName, isPlainObject } from './text.js';
 
 // No vowels, so codes never spell words, and nothing that looks like something else.
 const ALPHABET = 'BCDFGHJKMNPQRTVWXY346789';
-const CODE_LENGTH = 4;
 const COLOURS = [null, 'Blue', 'Red'];
 
 export const LIMITS = Object.freeze({
+  codeLength: 4,
   rooms: 60,
   roomsPerAddress: 8,
   /** How long a seat is kept for a player who lost the connection. */
@@ -20,14 +19,28 @@ export const LIMITS = Object.freeze({
 
 const refuse = (code, message) => ({ ok: false, code, message });
 
+const randomBytes = (count) => crypto.getRandomValues(new Uint8Array(count));
+
+function randomLetter() {
+  // Bytes past the last full round of the alphabet would favour its first letters.
+  const end = 256 - (256 % ALPHABET.length);
+  for (;;) {
+    const [byte] = randomBytes(1);
+    if (byte < end) return ALPHABET[byte % ALPHABET.length];
+  }
+}
+
+const newToken = () => Array.from(randomBytes(24), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
 export function normaliseCode(raw) {
   if (typeof raw !== 'string' || raw.length > 20) return '';
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 /**
- * All matches on this server. It knows nothing about sockets: a connection is any
- * object with `send(message)` and `drop(reason)`.
+ * All matches on this server, or the one match that a page hosts over the internet.
+ * It knows nothing about sockets: a connection is any object with `send(message)` and
+ * `drop(reason)`.
  */
 export class Rooms {
   constructor({ limits = {}, urls = () => [], onChange = () => {}, now = Date.now } = {}) {
@@ -36,6 +49,29 @@ export class Rooms {
     this.onChange = onChange;
     this.now = now;
     this.byCode = new Map();
+  }
+
+  /** Handles one request of a client and returns the answer. */
+  request(conn, message) {
+    if (['host', 'join', 'resume'].includes(message.t) && conn.seat) {
+      return refuse('seated', 'You are already in a game.');
+    }
+    switch (message.t) {
+      case 'host':
+        return this.host(conn, { name: message.name, options: message.options, address: conn.address });
+      case 'join':
+        return this.join(conn, message);
+      case 'resume':
+        return this.resume(conn, message);
+      case 'act':
+        return this.act(conn, message.action);
+      case 'rematch':
+        return this.rematch(conn);
+      case 'leave':
+        return this.leave(conn);
+      default:
+        return refuse('unknown', 'Unknown request.');
+    }
   }
 
   host(conn, { name, options, address = '' }) {
@@ -195,6 +231,25 @@ export class Rooms {
     return this.byCode.size > 0;
   }
 
+  /** Everything needed to carry on with a room after `restore`, as plain JSON. */
+  snapshot(code) {
+    const room = this.byCode.get(code);
+    if (!room) return null;
+    const { address, options, state, first, score } = room;
+    const seats = room.seats.map((seat) => seat && { name: seat.name, token: seat.token, rematch: seat.rematch, left: seat.left });
+    return { code, address, options, state, first, score, seats };
+  }
+
+  /** Brings a room back. Both seats wait for their players to resume. */
+  restore({ seats, ...room }) {
+    const now = this.now();
+    this.byCode.set(room.code, {
+      ...room,
+      seats: seats.map((seat) => seat && { ...seat, conn: null, lostAt: now }),
+      touched: now,
+    });
+  }
+
   closeAll(message) {
     for (const room of [...this.byCode.values()]) this.#close(room, message);
   }
@@ -202,7 +257,7 @@ export class Rooms {
   #newCode() {
     for (;;) {
       let code = '';
-      for (let i = 0; i < CODE_LENGTH; i += 1) code += ALPHABET[randomInt(ALPHABET.length)];
+      for (let i = 0; i < this.limits.codeLength; i += 1) code += randomLetter();
       if (!this.byCode.has(code)) return code;
     }
   }
@@ -211,7 +266,7 @@ export class Rooms {
     return {
       conn,
       name: cleanName(name) || COLOURS[player],
-      token: randomBytes(24).toString('base64url'),
+      token: newToken(),
       rematch: false,
       left: false,
       lostAt: 0,

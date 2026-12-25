@@ -3,9 +3,9 @@ import os from 'node:os';
 import { assetKey, defaultAssets, typeOf } from './assets.js';
 import { Discovery } from './discovery.js';
 import { hostAllowed, isOwnAddress, isVirtual, lanAddresses, plainAddress } from './network.js';
-import { Rooms } from './rooms.js';
+import { Rooms } from '../engine/rooms.js';
 import { attachSockets } from './socket.js';
-import { cleanName } from './text.js';
+import { cleanName } from '../engine/text.js';
 
 export const APP_ID = 'territory-chain-wars';
 export const DEFAULT_PORT = 4747;
@@ -24,8 +24,9 @@ const HEADERS = {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    // The join screen checks that another PC answers before it moves there.
-    "connect-src 'self' http:",
+    // The join screen checks that another PC answers before it moves there. The last one
+    // helps players find each other for a match over the internet: src/client/net/broker.js.
+    "connect-src 'self' http: wss://0.peerjs.com",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

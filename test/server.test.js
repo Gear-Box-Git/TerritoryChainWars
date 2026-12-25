@@ -10,8 +10,8 @@ import { assetKey } from '../src/server/assets.js';
 import { openGame } from '../src/server/browser.js';
 import { Discovery } from '../src/server/discovery.js';
 import { hostAllowed, isVirtual, lanAddresses } from '../src/server/network.js';
-import { Rooms } from '../src/server/rooms.js';
-import { cleanName } from '../src/server/text.js';
+import { Rooms } from '../src/engine/rooms.js';
+import { cleanName } from '../src/engine/text.js';
 import { applyAction, legalTargets } from '../src/engine/index.js';
 
 const OPTIONS = { mapId: 'crossroads' };

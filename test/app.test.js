@@ -127,7 +127,7 @@ test('wording: coordinates, forecasts and refusals', () => {
   assert.equal(coord(state, 0), 'A1');
   assert.equal(coord(state, 143), 'L12');
   assert.equal(mapTitle(state.options), 'Crossroads');
-  assert.equal(nextIncome(state, 2), 0);
+  assert.equal(nextIncome(state, 2), applyAction(state, { type: 'end' }).events[0].income);
   assert.equal(nextIncome(state, 1), 1);
   for (const type of ['expand', 'charge', 'fortify']) {
     for (const index of legalTargets(state, type)) {

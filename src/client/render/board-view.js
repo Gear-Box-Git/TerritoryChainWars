@@ -22,7 +22,7 @@ const PULSE_FRAME = 66;
 /** Without a frame for this long, the browser has stopped drawing this page. */
 const STALLED = 700;
 
-const NO_OVERLAY = { targets: [], focus: -1, forecast: null, perspective: 0 };
+const NO_OVERLAY = { targets: [], dim: false, focus: -1, forecast: null, perspective: 0 };
 
 /** Draws the board on a canvas and animates what happens on it. */
 export class BoardView {
@@ -409,10 +409,10 @@ export class BoardView {
     paintInlay(ctx, this.#tray, this.#inlay.player, easeOut(Math.min(1, Math.max(0, (clock - this.#inlay.start) / INLAY))));
     this.#drawDanger(ctx, now);
 
-    const grid = { u: this.u, dpr: this.#dpr, columns: this.#state.width, corner: (i) => this.#corner(i) };
+    const grid = { u: this.u, dpr: this.#dpr, columns: this.#state.width, corner: (i) => this.#corner(i), preview: (i, cells) => this.#drawPreview(ctx, i, cells) };
     // Hints belong to the state before or after an animation, not to its middle.
-    const { focus, targets, forecast } = this.#overlay;
-    drawOverlay(ctx, grid, this.cells, this.#state.bases, this.busy ? { focus } : { focus, targets, forecast });
+    const { focus, targets, dim, forecast } = this.#overlay;
+    drawOverlay(ctx, grid, this.cells, this.#state.bases, this.busy ? { focus } : { focus, targets, dim, forecast });
     this.fx.draw(ctx, clock);
     const { x, y, width } = this.#tray;
     this.fx.drawTally(ctx, clock, { x, y, size: width });
@@ -497,6 +497,17 @@ export class BoardView {
     this.#sprites.tile(ctx, look, -u / 2, -u / 2);
     this.#drawBeads(ctx, cell, -u / 2, -u / 2, at(motion.pop));
     ctx.restore();
+  }
+
+  /** A forecast: the cell as it will be, a little pale so the present shows through. */
+  #drawPreview(ctx, index, cells) {
+    const { cells: present } = this;
+    this.cells = cells;
+    ctx.save();
+    ctx.globalAlpha = 0.82;
+    this.#drawCell(ctx, index);
+    ctx.restore();
+    this.cells = present;
   }
 
   #drawBeads(ctx, cell, x, y, pop = 1) {

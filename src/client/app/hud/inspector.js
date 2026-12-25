@@ -46,8 +46,16 @@ export function inspectorPanel() {
       const { state, names } = session;
       if (index === -1) {
         el.removeAttribute('data-player');
+        if (state.result) {
+          el.replaceChildren(
+            h('h3', { text: 'Cell details' }),
+            h('p', { class: 'hint', text: `${touch ? 'Tap' : 'Point at'} a cell to see how it ended up.` }),
+          );
+          return '';
+        }
         el.replaceChildren(
-          h('h3', { text: 'Cell details' }),
+          h('h3', { text: 'Your goal' }),
+          h('p', { text: 'Set off an explosion next to the enemy base.' }),
           h('p', { class: 'hint', text: touch ? 'Tap a cell to see what you can do there. Tap it again to do it.' : 'Point at a cell to see what you can do there.' }),
           h(
             'ul',

@@ -11,6 +11,7 @@ import { paintCutBadge } from './tiles.js';
  * @property {number} dpr
  * @property {number} columns
  * @property {(index: number) => {x: number, y: number}} corner Top left of a cell.
+ * @property {(index: number, cells: object[]) => void} preview Draws a cell as it will be in `cells`.
  */
 
 const outlined = (ctx, width, color, under) => {
@@ -23,9 +24,11 @@ const outlined = (ctx, width, color, under) => {
 };
 
 /** @param {Grid} grid */
-export function drawOverlay(ctx, grid, cells, bases, { targets = [], focus = -1, forecast = null }) {
+export function drawOverlay(ctx, grid, cells, bases, { targets = [], dim = false, focus = -1, forecast = null }) {
   ctx.save();
   ctx.lineJoin = 'round';
+  if (dim) drawDim(ctx, grid, cells, targets);
+  if (forecast) drawForecast(ctx, grid, cells, bases, forecast);
   const badges = new Map();
   for (const { index, type } of targets) {
     if (!cells[index] || !ACTION_ICON[type]) continue;
@@ -35,10 +38,20 @@ export function drawOverlay(ctx, grid, cells, bases, { targets = [], focus = -1,
     if (type === 'expand' || type === 'attack') drawTarget(ctx, grid, index, type);
     drawBadge(ctx, grid, index, type, slot);
   }
-  if (forecast) drawForecast(ctx, grid, cells, bases, forecast);
   if (cells[focus]) drawFocus(ctx, grid, focus);
   if (forecast) drawExplosionCount(ctx, grid, forecast, focus);
   ctx.restore();
+}
+
+/** Puts every cell that the chosen action cannot use in the shade. */
+function drawDim(ctx, { u, corner }, cells, targets) {
+  const usable = new Set(targets.map(({ index }) => index));
+  ctx.fillStyle = alpha(COLOR.shadow, 0.5);
+  cells.forEach((_, i) => {
+    if (usable.has(i)) return;
+    const { x, y } = corner(i);
+    ctx.fillRect(x, y, u, u);
+  });
 }
 
 /** Corner brackets around a cell that the action can be used on. */
@@ -96,11 +109,7 @@ function drawForecast(ctx, grid, cells, bases, { state, events }) {
   for (const player of [1, 2]) {
     const mine = [...taken].filter((i) => next[i].owner === player);
     if (!mine.length) continue;
-    ctx.fillStyle = alpha(PLAYER[player].main, 0.38);
-    for (const i of mine) {
-      const { x, y } = corner(i);
-      ctx.fillRect(x, y, u, u);
-    }
+    for (const i of mine) grid.preview(i, next);
     // One outline around everything that changes hands together.
     const same = (i) => taken.has(i) && next[i].owner === player;
     ctx.beginPath();

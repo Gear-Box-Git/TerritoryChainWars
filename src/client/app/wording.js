@@ -164,9 +164,8 @@ export function reasonText(state, names) {
 
 /** What `player` receives when their next turn starts. */
 export function nextIncome(state, player) {
-  // The first turn of the second player brings no income.
-  if (state.turn === 1 && player !== state.current) return 0;
-  return incomeOf(state, player);
+  const isSecondOpening = state.turn === 1 && player !== state.current;
+  return incomeOf(state, player) + (isSecondOpening ? RULES.SECOND_PLAYER_BONUS : 0);
 }
 
 /** Name of the map in a set of match options. */

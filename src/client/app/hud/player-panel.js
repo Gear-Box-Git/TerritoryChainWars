@@ -43,7 +43,6 @@ export function playerPanel(player) {
       const cut = info.cells - info.supplied;
       cells.textContent = info.cells;
       cells.title = cut ? `${cut} cut off from base` : '';
-      cells.classList.toggle('has-cut', cut > 0);
       nodes.textContent = info.nodes;
       wins.textContent = score[player];
       el.classList.toggle('active', !state.result && state.current === player);

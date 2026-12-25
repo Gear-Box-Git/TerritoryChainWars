@@ -6,6 +6,17 @@ import { screenHead } from './parts.js';
 import { rememberName, rememberedName } from './setup.js';
 
 const REFRESH_MS = 2500;
+const ANSWER_MS = 5000;
+
+/** Whether a game server answers there. The browser hides the answer itself, which is fine. */
+async function answers(origin) {
+  try {
+    await fetch(`${origin}/api/info`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(ANSWER_MS) });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function joinScreen(app, { error: firstError, name: firstName } = {}) {
   let stopped = false;
@@ -56,7 +67,7 @@ export function joinScreen(app, { error: firstError, name: firstName } = {}) {
       app.enterLobby(lobby);
     });
 
-  /** Moves this window to the other PC's page. The browser reports it if that PC is gone. */
+  /** Moves this window to the other PC's page, once that PC answers. */
   const joinRemote = (target, gameCode) =>
     join(async (who) => {
       const url = new URL(remoteJoinUrl(target, { name: who, code: gameCode }));
@@ -66,7 +77,14 @@ export function joinScreen(app, { error: firstError, name: firstName } = {}) {
       }
       const home = cleanHome(location.origin);
       if (home) url.searchParams.set('home', home);
-      status.textContent = `Opening ${url.host}…`;
+      status.textContent = `Connecting to ${url.host}…`;
+      if (!(await answers(url.origin))) {
+        status.textContent = '';
+        throw new Error(
+          `No answer from ${url.host}. Check the address, and that the host allowed the game through Windows Firewall.`,
+        );
+      }
+      if (stopped) return;
       clearTimeout(timer);
       stopped = true;
       location.assign(url);

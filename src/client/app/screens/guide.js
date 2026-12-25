@@ -5,7 +5,7 @@ import { scene } from '../scenes.js';
 import { ACTION_NAMES, plural } from '../wording.js';
 import { openDialog } from './parts.js';
 
-const { AP_PER_TURN, START_RESOURCES, MAX_FORT, MIN_CAPACITY, BASE_CAPACITY, PRODUCTION } = RULES;
+const { AP_PER_TURN, START_RESOURCES, MAX_FORT, MIN_CAPACITY, BASE_CAPACITY, PRODUCTION, SECOND_PLAYER_BONUS } = RULES;
 
 /** The rules in one page. Every number comes from the engine. */
 export function openGuide(app, { onclose } = {}) {
@@ -98,7 +98,7 @@ export function openGuide(app, { onclose } = {}) {
     ),
     part(
       'Explosions',
-      p('The beads show the energy in a cell, and the empty sockets show how much more it takes. When the energy reaches capacity, the cell explodes: it spends that energy and gives 1 to every neighbour. Each neighbour becomes yours and loses its fortification.'),
+      p('The beads show the energy in a cell, and the empty sockets show how much more it takes. When the energy reaches capacity, the cell explodes: it spends that energy and gives 1 to every neighbour. Neutral and enemy neighbours become yours, and enemy cells lose their fortification.'),
       beforeAfter(
         scene('. b1 .\n b1 b3 r1\n . . .'),
         { type: ACTION.CHARGE, index: 4 },
@@ -119,7 +119,7 @@ export function openGuide(app, { onclose } = {}) {
     ),
     part(
       'Income',
-      p(`At the start of your turn you receive ${PRODUCTION.base} resource from your base and ${PRODUCTION.resource} from every supplied resource node. The player who opens the match gets no income on that first turn. To even things out, the second player gets ${RULES.SECOND_PLAYER_BONUS} extra on theirs.`),
+      p(`At the start of your turn you receive ${PRODUCTION.base} resource from your base and ${PRODUCTION.resource} from every supplied resource node. The player who opens the match gets no income on that first turn. To even things out, the second player gets ${SECOND_PLAYER_BONUS} extra on theirs.`),
     ),
     part(
       'The ground',

@@ -102,7 +102,7 @@ view.setState(state)             // show at once, cancel any animation
 view.play(events, state)         // Promise; animates events, then settles on state. Calls queue up
 view.skip()                      // finish running and queued animation now
 view.busy                        // animation running
-view.setOverlay({ targets, focus, forecast, perspective })
+view.setOverlay({ targets, dim, focus, forecast, perspective })
 view.setSettings(settings)
 view.cellAt(clientX, clientY)    // index or -1
 view.cellRect(index)             // { x, y, width, height } in CSS pixels relative to the canvas
@@ -111,7 +111,7 @@ view.destroy()
 drawMapThumbnail(canvas, map)    // map from mapFor(options)
 ```
 
-Overlay: `targets` is `[{ index, type }]` with an action type; `focus` is the hovered or keyboard cell index, or -1; `forecast` is `{ events, state }` of the move under the pointer, or null.
+Overlay: `targets` is `[{ index, type }]` with an action type; `dim` shades every cell that is not a target; `focus` is the hovered or keyboard cell index, or -1; `forecast` is `{ events, state }` of the move under the pointer, or null.
 
 `onCue(name, detail)` fires in time with the animation. The audio engine takes the same names: `expand`, `charge`, `fortify`, `attack`, `capture`, `explode` (`{ wave, count }`), `cut`, `turn` (`{ player }`), `victory`, `defeat`, `draw`. The app also uses `click`, `hover`, `error`, `join`.
 

@@ -26,7 +26,7 @@ export const LESSONS = [
         say: `You are Blue. Click the marked cell to claim it. Expanding costs ${cost('expand')}.`,
       },
     ],
-    done: `The cell is yours, with 1 energy in it. It is a resource node, so it gives you ${plural(PRODUCTION.resource, 'more resource', 'more resources')} at the start of each turn. Your base gives ${PRODUCTION.base}.`,
+    done: `The cell is yours, with 1 energy in it. It is a resource node, so it gives you ${plural(PRODUCTION.resource, 'more resource', 'more resources')} at the start of each turn. Your base gives ${PRODUCTION.base}. In a match you press End turn when you are finished.`,
   },
   {
     title: 'Charge',
@@ -67,7 +67,7 @@ export const LESSONS = [
         say: `A red cell stands next to yours. Click it to attack, for ${cost('attack')}.`,
       },
     ],
-    done: 'An attack removes 1 energy. At 0 the cell becomes yours, with 1 energy and no fortification. A cell with more energy takes more attacks, or one good explosion.',
+    done: 'An attack removes 1 energy. At 0 the cell becomes yours, with 1 energy and no fortification. A cell with more energy takes more attacks, or one good explosion. To protect a cell of your own, fortify it: it then holds one more energy.',
   },
   {
     title: 'Cut the supply',

@@ -64,7 +64,7 @@ export function ordersPanel({ onTool, onEnd, onUndo, canUndo }) {
       );
       ap.setAttribute('aria-label', `${plural(state.ap, 'action point')} left of ${RULES.AP_PER_TURN}`);
       const stuck = mine && !hasMoves(state);
-      if (!mine) note.textContent = you && !yours ? 'Watch the board and plan your answer.' : '';
+      if (!mine) note.textContent = you && !yours ? 'Plan your next move.' : '';
       else if (state.ap === 0) note.textContent = 'No action points left.';
       else if (stuck) note.textContent = 'No resources left for another action.';
       else note.textContent = `${plural(state.ap, 'action point')} left`;

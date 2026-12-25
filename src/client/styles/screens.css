@@ -149,6 +149,7 @@
 .lesson-card h2 { font-size: 2.3rem; }
 .lesson-text { font-size: 1.2rem; text-wrap: pretty; }
 .lesson-means { color: var(--ink-soft); }
+.lesson-means.armed { color: var(--amber); font-weight: 600; }
 .lesson-steps { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
 .lesson-steps li { flex: 1; height: 0.4rem; border-radius: 0.2rem; background: var(--table-high); font-size: 0; }
 .lesson-steps li.done { background: var(--stone); }
@@ -156,13 +157,20 @@
 .lesson-buttons { display: flex; flex-wrap: wrap; gap: 0.8rem; }
 
 @media (max-width: 1000px), (orientation: portrait) {
-  .setup { grid-template-columns: 22rem minmax(0, 1fr); }
-  .setup-preview { order: 3; }
-  .setup-maps { grid-row: span 2; }
-  .setup-side { grid-column: 2; }
+  .setup { grid-template-columns: 26rem minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 1.2rem 2rem; }
+  .setup-maps { grid-column: 1; }
+  .map-grid { grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+  .map-card { padding: 0.35rem; }
+  .map-card span { font-size: 0.85rem; }
+  .setup-side { grid-column: 2; grid-row: 1 / span 2; }
+  .setup-preview { grid-column: 1; justify-items: start; gap: 0.8rem; }
   .preview-map { display: none; }
-  .setup-preview { grid-column: 2; justify-items: start; }
   .preview-text { text-align: left; }
+}
+
+@media (orientation: portrait) and (min-width: 561px) {
+  .setup { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .preview-map, .with-tools .preview-map { display: block; width: 100%; }
 }
 
 @media (orientation: portrait) {
@@ -182,6 +190,6 @@
   .menu, .page { padding: 1.2rem; }
   .menu { grid-template-columns: minmax(0, 1fr); }
   .setup { grid-template-columns: minmax(0, 1fr); }
-  .setup > * { grid-column: 1; }
+  .setup > * { grid-column: 1; grid-row: auto; }
   .screen-head h1 { font-size: 2rem; }
 }

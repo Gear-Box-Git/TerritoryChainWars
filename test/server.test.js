@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { startServer } from '../src/server/app.js';
 import { assetKey } from '../src/server/assets.js';
+import { openGame } from '../src/server/browser.js';
 import { Discovery } from '../src/server/discovery.js';
 import { hostAllowed, isVirtual, lanAddresses } from '../src/server/network.js';
 import { Rooms } from '../src/server/rooms.js';
@@ -312,6 +313,71 @@ test('dead and idle connections are cut', async () => {
   assert.equal(await page.closed, 4002);
 });
 
+test('clients that never hang up are cut off, and cannot keep the server open', async (t) => {
+  const server = await start();
+  const sockets = [];
+  t.after(() => sockets.forEach((socket) => socket.destroy()));
+  const connect = async (data) => {
+    const socket = net.connect({ port: server.port, host: '127.0.0.1', allowHalfOpen: true });
+    sockets.push(socket);
+    socket.on('error', () => {}).resume();
+    await new Promise((resolve) => socket.on('connect', resolve));
+    if (data) {
+      const ended = new Promise((resolve) => socket.on('end', resolve));
+      socket.write(data);
+      await ended;
+    }
+    return socket;
+  };
+  const stubborn = [
+    await connect('GET /ws HTTP/1.1\r\nHost: localhost\r\nOrigin: http://evil.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'),
+    await connect('garbage\r\n\r\n'),
+  ];
+  // The server let go of its ends although these sockets kept theirs: more data is refused.
+  for (const socket of stubborn) {
+    // The first write finds out, the second one fails.
+    socket.write('x');
+    await sleep(50);
+    socket.write('x');
+    await sleep(50);
+    assert.equal(socket.destroyed, true);
+  }
+  await connect(); // Never says anything.
+  const closed = await Promise.race([server.close().then(() => true), sleep(3000, false)]);
+  assert.equal(closed, true);
+});
+
+test('a player counts as away only if the page closes after saying so', async () => {
+  const server = await start({ socketLimits: { awayWithinMs: 150 } });
+  const closePage = async (wait) => {
+    const page = await client(server.port, { path: '/ws?presence' });
+    page.ws.send('{"t":"away"}');
+    await sleep(wait);
+    assert.equal(server.awayFor(), Infinity);
+    page.ws.close();
+    await page.closed;
+    await sleep(30);
+    return server.awayFor();
+  };
+  assert.ok((await closePage(20)) < 1000, 'went to the other PC');
+  assert.equal(await closePage(250), Infinity, 'the other PC did not answer, and the page was closed later');
+  await server.close();
+});
+
+test('listing random maps does not draw them', () => {
+  const rooms = new Rooms({ limits: { roomsPerAddress: 60 } });
+  for (let seed = 0; seed < 60; seed += 1) {
+    rooms.host({ send() {}, drop() {} }, { options: { mapId: 'random', seed, size: 14 } });
+  }
+  const started = performance.now();
+  assert.equal(rooms.open()[59].mapName, 'Random 14 × 14');
+  assert.ok(performance.now() - started < 100); // Drawing them takes most of a second.
+});
+
+test('a browser that cannot be started is reported, not thrown', async () => {
+  assert.equal(await openGame('http://localhost/\0', 'linux'), false);
+});
+
 test('abandoned rooms disappear', () => {
   let time = 1000;
   const rooms = new Rooms({ now: () => time, limits: { graceMs: 100, lobbyGraceMs: 10, idleMs: 1000 } });
@@ -377,6 +443,45 @@ test('discovery finds games of other servers and forgets them', async () => {
   await until((l) => l.length === 0);
   socket.close();
   await Promise.all([one.close(), two.close()]);
+});
+
+test('discovery says goodbye, and one PC cannot crowd out the others', async () => {
+  const listener = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  await new Promise((resolve) => listener.bind(0, resolve));
+  const { port } = listener.address();
+  const heard = [];
+  listener.on('message', (data) => heard.push(JSON.parse(data)));
+  const settings = { httpPort: 1, port, addresses: () => [] };
+  let games = [{ code: 'AAAA', mapId: 'ford' }];
+  const host = new Discovery({ ...settings, games: () => games });
+  for (let i = 0; i < 40 && !heard.length; i += 1) await sleep(25);
+  assert.equal(heard.at(-1).games.length, 1);
+  games = [];
+  host.announce();
+  host.close();
+  await sleep(150);
+  assert.deepEqual(heard.at(-1).games, []);
+  await new Promise((resolve) => listener.close(resolve));
+
+  const finder = new Discovery({ ...settings, games: () => [] });
+  for (let i = 0; i < 40 && !finder.ready; i += 1) await sleep(25);
+  const sender = async (address) => {
+    const socket = dgram.createSocket('udp4');
+    await new Promise((resolve) => socket.bind(0, address, resolve));
+    return {
+      socket,
+      send: (id, code) => new Promise((resolve) => socket.send(
+        JSON.stringify({ app: 'territory-chain-wars/1', id, port: 80, games: [{ code }] }), port, '127.0.0.1', resolve)),
+    };
+  };
+  const [bad, good] = [await sender('127.0.0.1'), await sender('127.0.0.2')];
+  for (let i = 0; i < 60; i += 1) await bad.send(`junk${i}`, 'JUNK');
+  await good.send('good', 'GOOD');
+  await sleep(100);
+  assert.ok(finder.list().some((game) => game.code === 'GOOD'));
+  bad.socket.close();
+  good.socket.close();
+  finder.close();
 });
 
 test('discovery survives a taken port', async () => {

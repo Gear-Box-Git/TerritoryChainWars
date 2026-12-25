@@ -49,7 +49,14 @@ function appPath(key) {
 
 function launch(program, args) {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { detached: true, stdio: 'ignore' });
+    let child;
+    try {
+      child = spawn(program, args, { detached: true, stdio: 'ignore' });
+    } catch {
+      // Windows reports some broken or blocked programs this way instead of by an event.
+      resolve(false);
+      return;
+    }
     child.once('error', () => resolve(false));
     child.once('spawn', () => {
       child.unref();

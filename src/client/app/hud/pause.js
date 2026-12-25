@@ -18,7 +18,7 @@ export function openPause(app, session, { onResign, onLeave }) {
   const dialog = openDialog(lan ? 'Menu' : 'Paused', {
     className: 'pause',
     body: [
-      button('Back to the match', { variant: 'primary', onclick: () => dialog.close() }),
+      button('Back to the match', { variant: 'primary', autofocus: true, onclick: () => dialog.close() }),
       button('How to play', { onclick: detour((options) => app.openGuide(options)) }),
       button('Settings', { onclick: detour((options) => app.openSettings(options)) }),
       !state.result &&

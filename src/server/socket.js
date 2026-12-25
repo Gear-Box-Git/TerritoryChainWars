@@ -13,6 +13,8 @@ export const SOCKET_LIMITS = Object.freeze({
   /** A connection that asks for nothing is cut. */
   idleMs: 30_000,
   bufferedBytes: 4 * 1024 * 1024,
+  /** A page that said `away` really left if it closes this soon. After a failed attempt it stays open. */
+  awayWithinMs: 30_000,
 });
 
 /** Close codes that tell the page not to reconnect. */
@@ -41,7 +43,8 @@ export function attachSockets(server, rooms, { checkRequest, limits: custom = {}
     socket.on('error', () => socket.destroy());
     const status = refusal(request);
     if (status) {
-      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.destroySoon(); // Do not wait for the other side, which may never hang up.
       return;
     }
     wss.handleUpgrade(request, socket, head, (ws) => accept(ws, request));
@@ -73,6 +76,7 @@ export function attachSockets(server, rooms, { checkRequest, limits: custom = {}
       local: isOwnAddress(address),
       presence: request.url === '/ws?presence',
       seat: null,
+      awayAt: -Infinity,
       alive: true,
       since: Date.now(),
       tokens: limits.burst,
@@ -93,6 +97,7 @@ export function attachSockets(server, rooms, { checkRequest, limits: custom = {}
     ws.on('error', () => ws.terminate());
     ws.on('close', () => {
       conns.delete(conn);
+      if (Date.now() - conn.awayAt < limits.awayWithinMs) awaySince = Date.now();
       rooms.disconnected(conn);
     });
     ws.on('message', (data, isBinary) => {
@@ -127,7 +132,7 @@ export function attachSockets(server, rooms, { checkRequest, limits: custom = {}
     if (!isPlainObject(message)) return void conn.ws.close(1007, 'not an object');
     if (message.t === 'ping') return void conn.send({ t: 'pong' });
     if (message.t === 'away' && conn.presence && conn.local) {
-      awaySince = Date.now();
+      conn.awayAt = Date.now();
       return undefined;
     }
     const { id } = message;

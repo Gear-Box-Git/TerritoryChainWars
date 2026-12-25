@@ -201,7 +201,9 @@ export function matchScreen(app, { session, resumed = false }) {
   }
 
   function pointAt(index) {
-    if (!view.busy) view.setOverlay({ targets: [], focus: index, forecast: null, perspective: session.you });
+    if (view.busy) return;
+    if (index === -1) refreshFocus();
+    else view.setOverlay({ targets: [], focus: index, forecast: null, perspective: session.you });
   }
 
   // Showing the state
@@ -240,7 +242,7 @@ export function matchScreen(app, { session, resumed = false }) {
     }
     const pressable = mine && type && !whyIllegal(state, { type, index });
     canvas.style.cursor = pressable ? 'pointer' : 'default';
-    view.setOverlay({ targets, focus: index, forecast, perspective: session.you });
+    view.setOverlay({ targets, dim: mine && !view.busy && tool !== SMART, focus: index, forecast, perspective: session.you });
     return words;
   }
 
@@ -274,7 +276,8 @@ export function matchScreen(app, { session, resumed = false }) {
     if (action.type !== ACTION.END) log.move({ player, text, index: action.index, round: before.round });
     if (!view.busy) seen = before;
     mustWatch ||= player === (session.you ? 3 - session.you : 0) || events.some((e) => ['explode', 'turn', 'over'].includes(e.t));
-    if (before.current !== state.current || state.result) tool = SMART;
+    // A chosen action is dropped once it has nowhere left to go.
+    if (before.current !== state.current || state.result || (tool !== SMART && !legalTargets(state, tool).length)) tool = SMART;
     if (action.type !== ACTION.END) {
       app.announce(player === session.you || !session.you ? `${text}. ${plural(state.ap, 'action point')} left.` : `${session.names[player]}: ${text}.`);
     }
@@ -302,7 +305,8 @@ export function matchScreen(app, { session, resumed = false }) {
     closed = true;
     linkBar.hidden = true;
     const text = message || 'The match was closed.';
-    if (result) {
+    if (session.state.result) {
+      // The result panel may still be waiting for the last animation. It reads this then.
       peer = { ...peer, left: true };
       updateLinks();
       return;
@@ -363,10 +367,15 @@ export function matchScreen(app, { session, resumed = false }) {
     result = resultPanel(session, {
       leaveLabel: app.home ? 'Back to my own copy' : 'Main menu',
       onLeave: leave,
-      onRematch() {
+      async onRematch() {
         rematchAsked = true;
-        session.rematch();
-        if (lan) updateLinks();
+        const asked = session.rematch();
+        if (!lan) return;
+        updateLinks();
+        const { ok } = await asked;
+        if (ok || signal.aborted) return;
+        rematchAsked = false;
+        updateLinks();
       },
     });
     document.querySelector('dialog')?.close();

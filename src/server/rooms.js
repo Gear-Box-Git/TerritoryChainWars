@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { applyAction, cleanOptions, createGame, mapFor, MAPS, RANDOM_MAP_ID } from '../engine/index.js';
+import { applyAction, cleanOptions, createGame, MAPS, RANDOM_MAP_ID } from '../engine/index.js';
 import { cleanName, isPlainObject } from './text.js';
 
 // No vowels, so codes never spell words, and nothing that looks like something else.
@@ -292,6 +292,6 @@ export class Rooms {
 
 export function mapName(options) {
   if (options.mapId !== RANDOM_MAP_ID) return MAPS.find((map) => map.id === options.mapId).name;
-  const { width, height } = mapFor(options);
-  return `Random ${width} × ${height}`;
+  // From the options alone: drawing the map takes too long for something listed this often.
+  return `Random ${options.size} × ${options.size}`;
 }

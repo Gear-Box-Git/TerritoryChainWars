@@ -34,8 +34,8 @@ export class BoardInput {
     on('click', (e) => this.#press(view.cellAt(e.clientX, e.clientY), false));
     on('contextmenu', (e) => {
       e.preventDefault();
-      // A long press on a touch screen lands here too, and must not act.
-      if (this.#pointer !== 'touch') this.#press(view.cellAt(e.clientX, e.clientY), true);
+      // The Menu key and a long press on a touch screen land here too, and must not act.
+      if (e.button === 2 && this.#pointer !== 'touch') this.#press(view.cellAt(e.clientX, e.clientY), true);
     });
   }
 
@@ -49,6 +49,7 @@ export class BoardInput {
     }
     if (index === -1) return;
     this.setFocus(index, this.#pointer);
+    this.#armed = -1; // On touch, the next move needs its own preview.
     this.onActivate(index, { secondary, via: this.#pointer });
   }
 

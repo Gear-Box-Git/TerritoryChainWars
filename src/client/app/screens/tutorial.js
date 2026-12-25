@@ -10,6 +10,7 @@ export function tutorialScreen(app) {
   let lesson = 0;
   let step = 0;
   let state;
+  let touch = matchMedia('(pointer: coarse)').matches;
 
   const canvas = h('canvas', { tabindex: '0', role: 'application', 'aria-label': 'Practice board. Arrow keys move, Enter acts.' });
   const square = h('div', { class: 'board-square' }, canvas);
@@ -18,7 +19,7 @@ export function tutorialScreen(app) {
   const text = h('p', { class: 'lesson-text' });
   const means = h('p', { class: 'lesson-means' });
   const next = button('Next', { variant: 'primary large', onclick: () => (lesson < LESSONS.length - 1 ? open(lesson + 1) : app.show('setup', { mode: 'local' })) });
-  const again = button('Start this step again', { variant: 'quiet', onclick: () => open(lesson) });
+  const again = button('Start this lesson again', { variant: 'quiet', onclick: () => open(lesson) });
 
   const el = h(
     'main',
@@ -38,12 +39,17 @@ export function tutorialScreen(app) {
   const input = new BoardInput(canvas, view, {
     size: () => state,
     home: () => wanted()?.index ?? 0,
-    onFocus: refresh,
+    onFocus(index, via) {
+      touch = via === 'touch';
+      refresh();
+    },
     onActivate: act,
   });
   window.__tcw = { session: null, view };
 
   const wanted = () => LESSONS[lesson].moves[step];
+
+  const forDevice = (words) => (touch ? words.replaceAll('Click', 'Tap') : words);
 
   function open(n) {
     lesson = n;
@@ -58,10 +64,10 @@ export function tutorialScreen(app) {
     const { title: name, moves, done } = LESSONS[lesson];
     const finished = step === moves.length;
     title.textContent = name;
-    text.textContent = finished ? done : moves[step].say;
+    text.textContent = forDevice(finished ? done : moves[step].say);
     next.hidden = !finished;
+    again.hidden = step === 0;
     next.querySelector('span').textContent = lesson < LESSONS.length - 1 ? 'Next' : 'Start a match';
-    means.textContent = state.result ? '' : `${plural(state.ap, 'action point')} and ${plural(state.resources[1], 'resource')} left this turn`;
     [...progress.children].forEach((li, i) => {
       li.className = i < lesson || (i === lesson && finished) ? 'done' : '';
       if (i === lesson) li.setAttribute('aria-current', 'step');
@@ -74,6 +80,10 @@ export function tutorialScreen(app) {
   function refresh() {
     const move = wanted();
     const focus = input.focus;
+    const armed = touch && move && focus === move.index && !view.busy;
+    means.classList.toggle('armed', Boolean(armed));
+    if (armed) means.textContent = 'Tap it again to do it.';
+    else means.textContent = state.result ? '' : `${plural(state.ap, 'action point')} and ${plural(state.resources[1], 'resource')} left this turn`;
     const outcome = move && focus === move.index && !view.busy ? applyAction(state, move) : null;
     view.setOverlay({
       targets: move && !view.busy ? [move] : [],
@@ -90,7 +100,7 @@ export function tutorialScreen(app) {
     if (!move) return undefined;
     if (index !== move.index || whyIllegal(state, move)) {
       app.audio.play('error');
-      text.textContent = `Not that one. ${move.say} It is cell ${coord(state, move.index)}, marked on the board.`;
+      text.textContent = `Not that one. ${forDevice(move.say)} It is cell ${coord(state, move.index)}.`;
       return undefined;
     }
     const { state: after, events } = applyAction(state, move);

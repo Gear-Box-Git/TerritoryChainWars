@@ -8,6 +8,8 @@ export const DISCOVERY_PORT = 4748;
 const MAGIC = 'territory-chain-wars/1';
 const MAX_BYTES = 1400;
 const MAX_SERVERS = 40;
+/** So that one PC cannot fill the list and hide everybody else's games. */
+const MAX_SERVERS_PER_ADDRESS = 4;
 const MAX_GAMES = 6;
 
 /**
@@ -70,11 +72,15 @@ export class Discovery {
     clearInterval(this.timer);
     clearTimeout(this.retry);
     this.ready = false;
-    try {
-      this.socket?.close();
-    } catch {
-      // Already closed.
-    }
+    const { socket } = this;
+    // A moment later, or the last announcement would never be sent.
+    setTimeout(() => {
+      try {
+        socket.close();
+      } catch {
+        // Already closed.
+      }
+    }, 50);
   }
 
   #open() {
@@ -94,6 +100,7 @@ export class Discovery {
     });
     socket.on('message', (data, from) => this.#receive(data, from));
     socket.bind(this.port, () => {
+      if (this.closed) return;
       try {
         socket.setBroadcast(true);
         this.ready = true;
@@ -132,7 +139,10 @@ export class Discovery {
       if (known?.address === address) this.servers.delete(id);
       return;
     }
-    if (!known && this.servers.size >= MAX_SERVERS) return;
+    if (!known) {
+      const same = [...this.servers.values()].filter((server) => server.address === address).length;
+      if (same >= MAX_SERVERS_PER_ADDRESS || this.servers.size >= MAX_SERVERS) return;
+    }
     this.servers.set(id, { url: `http://${address}:${port}/`, address, rank, games: clean, seen: now });
   }
 

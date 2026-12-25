@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import { assetKey, defaultAssets, typeOf } from './assets.js';
 import { Discovery } from './discovery.js';
-import { hostAllowed, isOwnAddress, isVirtual, lanAddresses } from './network.js';
+import { hostAllowed, isOwnAddress, isVirtual, lanAddresses, plainAddress } from './network.js';
 import { Rooms } from './rooms.js';
 import { attachSockets } from './socket.js';
 import { cleanName } from './text.js';
@@ -10,6 +10,9 @@ import { cleanName } from './text.js';
 export const APP_ID = 'territory-chain-wars';
 export const DEFAULT_PORT = 4747;
 const PORTS_TO_TRY = 20;
+const MAX_CONNECTIONS = 400;
+/** So that one PC in the network cannot use up all connections. */
+const MAX_CONNECTIONS_PER_PC = 80;
 
 const HEADERS = {
   'Cache-Control': 'no-cache',
@@ -21,6 +24,8 @@ const HEADERS = {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    // The join screen checks that another PC answers before it moves there.
+    "connect-src 'self' http:",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
@@ -64,11 +69,25 @@ export async function startServer({
       else reply(response, 500, 'Something went wrong.');
     });
   });
-  server.maxConnections = 400;
+  server.maxConnections = MAX_CONNECTIONS;
   server.headersTimeout = 10_000;
   server.requestTimeout = 15_000;
+  server.timeout = 30_000; // For a client that stops reading. Does not apply to WebSockets.
   server.on('clientError', (error, socket) => {
-    if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+    if (socket.writable) socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+    socket.destroySoon(); // Do not wait for the other side, which may never hang up.
+  });
+  const perPc = new Map();
+  server.on('connection', (socket) => {
+    const address = plainAddress(socket.remoteAddress);
+    const count = (perPc.get(address) ?? 0) + 1;
+    perPc.set(address, count);
+    socket.once('close', () => {
+      const left = perPc.get(address) - 1;
+      if (left) perPc.set(address, left);
+      else perPc.delete(address);
+    });
+    if (count > MAX_CONNECTIONS_PER_PC && !isOwnAddress(address)) socket.destroy();
   });
 
   async function respond(request, response) {
@@ -85,6 +104,8 @@ export async function startServer({
       return reply(response, 302, '');
     }
     if (path === '/api/info') {
+      // Lets a page on another PC see that this one answers, but not what it says.
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       return json(response, { ...info(), local: isOwnAddress(request.socket.remoteAddress) });
     }
     if (path === '/api/games') {
@@ -126,7 +147,10 @@ export async function startServer({
       finder?.close();
       sockets.close();
       server.closeIdleConnections();
+      // Connections that never sent a request would keep the server open for ever.
+      const force = setTimeout(() => server.closeAllConnections(), 500);
       await new Promise((resolve) => server.close(resolve));
+      clearTimeout(force);
     },
   };
 }
@@ -160,6 +184,7 @@ function json(response, value) {
 function reply(response, status, body, type = 'text/plain; charset=utf-8') {
   response.writeHead(status, {
     ...HEADERS,
+    ...response.getHeaders(),
     'Content-Type': type,
     'Content-Length': Buffer.byteLength(body),
   });

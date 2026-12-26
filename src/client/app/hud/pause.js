@@ -22,7 +22,7 @@ export function openPause(app, session, { onResign, onLeave }) {
       button('How to play', { onclick: detour((options) => app.openGuide(options)) }),
       button('Settings', { onclick: detour((options) => app.openSettings(options)) }),
       !state.result &&
-        confirmButton(lan ? 'Resign' : `Resign for ${names[loser]}`, 'Press again to resign', () => {
+        confirmButton(you ? 'Resign' : `Resign for ${names[loser]}`, 'Press again to resign', () => {
           dialog.close();
           onResign();
         }),

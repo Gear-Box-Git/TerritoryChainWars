@@ -1,4 +1,4 @@
-// Builds one HTML file with everything inside, for two players on one PC.
+// Builds one HTML file with everything inside, for play on one PC, alone or with two.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'esbuild';

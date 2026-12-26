@@ -5,7 +5,8 @@
  *   node tools/sim.js --games 40 --map all --jobs 2
  *   node tools/sim.js --map random --size 14 --bots planner,greedy
  *
- * Bots: greedy, planner, deep (a slower, wider planner) and rush. The first one named moves first.
+ * Bots: greedy, planner, deep (a slower, wider planner) and rush, and the levels of the
+ * computer opponent: easy, medium and hard. The first one named moves first.
  */
 import { parseArgs } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';

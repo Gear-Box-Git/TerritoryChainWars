@@ -1,6 +1,6 @@
 # Territory Chain Wars
 
-A strategy game for two players. Take ground, feed it energy, and set off chain reactions that run all the way to the enemy base. Play on one PC, or on two PCs over a local network.
+A strategy game for one or two players. Take ground, feed it energy, and set off chain reactions that run all the way to the enemy base. Play against the computer, with a friend on one PC, or on two PCs over a local network.
 
 ![A match in progress](docs/images/match.png)
 
@@ -11,6 +11,16 @@ A strategy game for two players. Take ground, feed it energy, and set off chain 
 3. The program is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
 The game opens in its own window. A small text window stays open behind it; closing that one stops the game.
+
+### On your own
+
+Choose **Play the computer**. It has three levels and always plays by the same rules as you, with no extra resources:
+
+- **Easy** plays one move at a time and often misjudges. Start here.
+- **Medium** plans its whole turn and looks at your best answer.
+- **Hard** weighs many more plans and answers.
+
+You can play Blue and move first, or Red and move second. The match is saved, so you can stop and continue it later.
 
 ### Two PCs
 
@@ -47,7 +57,7 @@ Click a neutral cell to expand, your own to charge, an enemy cell to attack. Rig
 | 1 to 4 | Choose expand, charge, fortify or attack |
 | F | Fortify the current cell |
 | E | End turn |
-| U | Undo (shared PC only) |
+| U | Undo (not in a LAN game) |
 | Esc | Back to automatic choice, or menu |
 
 ## Development
@@ -59,8 +69,9 @@ npm install
 npm start           # run from source
 npm test
 npm run build:win   # dist/TerritoryChainWars.exe
-npm run build:web   # dist/territory-chain-wars.html, one file for shared-PC play
+npm run build:web   # dist/territory-chain-wars.html, one file, everything but LAN play
 node tools/sim.js --games 100 --map all --jobs 3   # bot matches, for map balance
+node tools/sim.js --bots hard,medium                 # compare levels of the computer opponent
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pushing a tag such as `v1.0.0` publishes a release with the Windows program.

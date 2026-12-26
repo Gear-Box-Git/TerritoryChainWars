@@ -3,14 +3,14 @@
 Plain JavaScript ES modules, no framework. The browser loads the source files as they are; a build step exists only for the Windows program.
 
 ```
-src/engine/   Rules. Pure, no I/O. Shared by the browser and the server.
+src/engine/   Rules, and the tables where two players meet. No I/O. Shared by the browser and the server.
 src/client/   The game in the browser.
   index.html
   app/        Screens, HUD, input, local matches, settings
   ai/         Computer opponent, also used by the balance simulator
   render/     Board drawing and animation (canvas)
   audio/      Synthesised sound (Web Audio)
-  net/        LAN matches
+  net/        LAN and internet matches
   styles/     CSS
   assets/     Fonts, icon
 src/server/   HTTP and WebSocket server, LAN discovery, launcher
@@ -18,7 +18,7 @@ tools/        Balance simulator, Windows build
 test/         node:test suites; test/e2e has browser scripts
 ```
 
-The server serves `src/client` at `/client/` and `src/engine` at `/engine/`, and redirects `/` to `/client/`. The client imports the engine through relative paths (`../../engine/index.js`). Nothing is loaded from the internet: the game must work on an offline LAN.
+The server serves `src/client` at `/client/` and `src/engine` at `/engine/`, and redirects `/` to `/client/`. The client imports the engine through relative paths (`../../engine/index.js`). Nothing is loaded from the internet: the game must work on an offline LAN. Only an internet match contacts outside services.
 
 ## Engine
 
@@ -52,18 +52,18 @@ Explosions with the same `wave` animate together. Waves are consecutive from 0.
 
 ### Session
 
-A match in progress, local or LAN. Both kinds extend `EventTarget` and look the same to the match screen.
+A match in progress: local, LAN or internet. All kinds extend `EventTarget` and look the same to the match screen.
 
 ```js
-session.kind         // 'local' | 'lan'
+session.kind         // 'local' | 'lan' | 'online'
 session.state        // current GameState
-session.you          // 1 or 2 on LAN; your side against the computer; 0 when two people share a PC
+session.you          // 1 or 2 against another PC; your side against the computer; 0 when two people share a PC
 session.names        // [null, 'Blue name', 'Red name']
 session.score        // [null, blueWins, redWins] for this series
 session.canAct()     // true if someone at this PC may act now
 session.send(action) // Promise<{ ok, code?, message? }>
 session.computer     // local only: null, or { player, level }
-session.canUndo()    // LAN: always false
+session.canUndo()    // against another PC: always false
 session.undo()       // Promise<{ ok }>
 session.rematch()    // the starting player alternates
 session.leave()
@@ -74,7 +74,7 @@ Events (`CustomEvent`, payload in `detail`):
 - `start` `{ state }`: a match began, a rematch included.
 - `update` `{ action, events, state }`: an action was played.
 - `sync` `{ state }`: show this state without animation (undo, reconnect).
-- `peer` `{ connected, rematch, left }`: LAN opponent status.
+- `peer` `{ connected, rematch, left }`: status of the opponent on another PC.
 - `link` `{ connected }`: this PC's own connection to the host.
 - `closed` `{ message }`: the match cannot go on.
 
@@ -95,6 +95,16 @@ remoteJoinUrl(hostAddressOrGame, { name, code }) // URL of the same page on anot
 ```
 
 A player who joins another PC moves their window to the host's own page. Both players then run the host's copy, so versions always match.
+
+### Internet matches
+
+`src/client/net/internet.js` exports `canPlayOnline()`, `hostOnline({ name, options })`, `joinOnline({ code, name })`, `resumeOnline()` and `spacedCode(code)`. The promises of the host, join and resume functions give the same `Lobby` as on a LAN, with `online` set.
+
+The host's page runs the `Rooms` that the server runs for a LAN match (`src/engine/rooms.js`). The host talks to it inside the page; the guest talks to it over a WebRTC data channel. `PeerSocket` in `peer.js` makes that channel look like a WebSocket, so `Link`, `Lobby` and the message protocol are the same for both kinds of match. The guest's page redials when the connection drops. The host's page keeps the room in `sessionStorage`, so it survives a reload.
+
+`broker.js` holds the addresses of the outside services. The game code is the host's name at the PeerJS broker, which passes one offer and one answer and hangs up on messages that do not look like those of the PeerJS library. There is no relay (TURN), so networks that block direct connections cannot play. To use another broker, change `SERVICE` there and the Content-Security-Policy in `src/server/app.js`.
+
+Each player runs their own copy of the game. Raise `VERSION` in `internet.js` whenever the messages or the rules change; unequal versions refuse to meet.
 
 ### Computer opponent
 

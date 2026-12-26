@@ -1,4 +1,5 @@
 import { AudioEngine } from '../audio/audio.js';
+import { resumeOnline } from '../net/internet.js';
 import * as lan from '../net/lan.js';
 import { LocalSession } from './local-session.js';
 import { Settings } from './settings.js';
@@ -10,6 +11,7 @@ import { menuScreen } from './screens/menu.js';
 import { setupScreen } from './screens/setup.js';
 import { hostScreen } from './screens/host.js';
 import { joinScreen } from './screens/join.js';
+import { onlineScreen } from './screens/online.js';
 import { matchScreen } from './screens/match.js';
 import { tutorialScreen } from './screens/tutorial.js';
 
@@ -18,6 +20,7 @@ const SCREENS = {
   setup: setupScreen,
   host: hostScreen,
   join: joinScreen,
+  online: onlineScreen,
   match: matchScreen,
   tutorial: tutorialScreen,
 };
@@ -66,7 +69,7 @@ const app = {
     else this.show('menu');
   },
 
-  /** Goes to the match of a LAN lobby, or to its waiting room. */
+  /** Goes to the match of a lobby, or to its waiting room. */
   enterLobby(lobby, { fresh = false } = {}) {
     if (lobby.session) return this.show('match', { session: lobby.session });
     if (fresh) return this.show('host', { lobby });
@@ -88,7 +91,7 @@ const app = {
     }, { signal });
     lobby.addEventListener('closed', ({ detail }) => {
       done();
-      this.show('join', { error: detail.message });
+      this.show(lobby.online ? 'online' : 'join', { error: detail.message });
     }, { signal });
     return undefined;
   },
@@ -164,7 +167,8 @@ async function boot() {
   const waiting = setTimeout(() => {
     document.getElementById('app').replaceChildren(h('p', { class: 'loading', text: 'Connecting to your match…' }));
   }, 500);
-  const [server, lobby] = await Promise.all([serverInfo, lan.resumeGame().catch(() => null)]);
+  const resumed = lan.resumeGame().then((lobby) => lobby ?? resumeOnline()).catch(() => null);
+  const [server, lobby] = await Promise.all([serverInfo, resumed]);
   clearTimeout(waiting);
   app.server = server;
   if (lobby) app.enterLobby(lobby);

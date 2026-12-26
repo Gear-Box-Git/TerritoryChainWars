@@ -1,5 +1,6 @@
 import { BLUE, MAPS, RANDOM_MAP_ID, RANDOM_SIZES, RED, cleanOptions, mapFor, opponentOf } from '../../../engine/index.js';
 import { LEVELS, levelOf } from '../../ai/levels.js';
+import { hostOnline } from '../../net/internet.js';
 import { hostGame } from '../../net/lan.js';
 import { drawMapThumbnail } from '../../render/board-view.js';
 import { button, field, h, segmented } from '../dom.js';
@@ -32,11 +33,12 @@ export function rememberName(name) {
   writeStored(KEY, { ...readStored(KEY), names: [null, name, remembered().names[2]] });
 }
 
-const TITLES = { local: 'Two players on this PC', computer: 'Play the computer', lan: 'Host a LAN game' };
+const TITLES = { local: 'Two players on this PC', computer: 'Play the computer', lan: 'Host a LAN game', online: 'Host an internet game' };
 
-/** Match setup for one shared PC (`mode: 'local'`), against the computer (`'computer'`) or for hosting (`'lan'`). */
+/** Match setup for one shared PC (`mode: 'local'`), against the computer (`'computer'`) or for hosting (`'lan'`, `'online'`). */
 export function setupScreen(app, { mode }) {
-  const lan = mode === 'lan';
+  const online = mode === 'online';
+  const hosting = online || mode === 'lan';
   const solo = mode === 'computer';
   const setup = remembered();
   const options = () => {
@@ -155,13 +157,13 @@ export function setupScreen(app, { mode }) {
   const start = h(
     'button',
     { type: 'submit', class: 'button primary large' },
-    h('span', { text: lan ? 'Open the game' : 'Start match' }),
+    h('span', { text: hosting ? 'Open the game' : 'Start match' }),
   );
 
   const el = h(
     'main',
     { class: 'page' },
-    screenHead(app, TITLES[mode]),
+    screenHead(app, TITLES[mode], online ? { back: () => app.show('online') } : {}),
     h(
       'form',
       {
@@ -171,11 +173,15 @@ export function setupScreen(app, { mode }) {
           const { names, level, side } = setup;
           writeStored(KEY, { options: options(), names, level, side });
           if (solo) return app.startLocal(soloMatch());
-          if (!lan) return app.startLocal({ options: options(), names: setup.names });
+          if (!hosting) return app.startLocal({ options: options(), names: setup.names });
           start.disabled = true;
           error.hidden = true;
           try {
-            app.enterLobby(await hostGame({ name: setup.names[1] || 'Blue', options: options() }), { fresh: true });
+            const host = online ? hostOnline : hostGame;
+            const lobby = await host({ name: setup.names[1] || 'Blue', options: options() });
+            // The player may have gone back while the game was being announced.
+            if (el.isConnected) app.enterLobby(lobby, { fresh: true });
+            else lobby.cancel();
           } catch (problem) {
             error.textContent = problem.message;
             error.hidden = false;
@@ -193,13 +199,13 @@ export function setupScreen(app, { mode }) {
       h(
         'div',
         { class: 'setup-side' },
-        h('h2', { text: lan || solo ? 'You' : 'Players' }),
+        h('h2', { text: hosting || solo ? 'You' : 'Players' }),
         solo
           ? field('Your name', nameInput(1, 'Optional'))
-          : nameField(1, lan ? 'Your name' : 'Blue, moves first', 'Blue'),
+          : nameField(1, hosting ? 'Your name' : 'Blue, moves first', 'Blue'),
         solo && opponentFields(),
         mode === 'local' && nameField(2, 'Red', 'Red'),
-        lan && h('p', { class: 'hint', text: 'You play Blue and move first. In a rematch the other player moves first.' }),
+        hosting && h('p', { class: 'hint', text: 'You play Blue and move first. In a rematch the other player moves first.' }),
         segmented('limit', 'Round limit', ROUND_LIMITS.map((n) => [n, n ? String(n) : 'None']), setup.roundLimit, (n) => {
           setup.roundLimit = n;
         }),
@@ -212,7 +218,7 @@ export function setupScreen(app, { mode }) {
 
   return {
     el,
-    title: lan ? TITLES.lan : 'Match setup',
+    title: hosting ? TITLES[mode] : 'Match setup',
     ready() {
       for (const [map, canvas] of thumbs) drawMapThumbnail(canvas, mapFor({ mapId: map.id }));
       refresh();

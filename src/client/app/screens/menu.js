@@ -1,4 +1,5 @@
 import { MAPS, applyAction, createGame } from '../../../engine/index.js';
+import { canPlayOnline } from '../../net/internet.js';
 import { BoardView } from '../../render/board-view.js';
 import { demoMove } from '../bot.js';
 import { h } from '../dom.js';
@@ -7,7 +8,8 @@ import { mapTitle, plural } from '../wording.js';
 
 export function menuScreen(app) {
   const saved = readSavedMatch();
-  const online = Boolean(app.server);
+  const server = Boolean(app.server);
+  const online = canPlayOnline();
 
   const item = (title, detail, onclick, primary) =>
     h(
@@ -31,8 +33,9 @@ export function menuScreen(app) {
       ),
     item('Play the computer', 'On your own, at one of three levels', () => app.show('setup', { mode: 'computer' }), !saved),
     item('Two players on this PC', 'Take turns at one screen', () => app.show('setup', { mode: 'local' })),
-    online && item('Host a LAN game', 'Set up a match and wait for the other player', () => app.show('setup', { mode: 'lan' })),
-    online && item('Join a LAN game', 'Find a match on your network', () => app.show('join')),
+    online && item('Play over the internet', 'With a friend anywhere, by game code', () => app.show('online')),
+    server && item('Host a LAN game', 'Set up a match and wait for the other player', () => app.show('setup', { mode: 'lan' })),
+    server && item('Join a LAN game', 'Find a match on your network', () => app.show('join')),
   ];
 
   const canvas = h('canvas', { 'aria-hidden': 'true' });
@@ -52,7 +55,7 @@ export function menuScreen(app) {
         h('button', { type: 'button', class: 'button quiet', onclick: () => app.show('tutorial'), text: 'Tutorial' }),
         h('button', { type: 'button', class: 'button quiet', onclick: () => app.openSettings(), text: 'Settings' }),
       ),
-      !online && h('p', { class: 'hint', text: 'This page has no game server, so it plays on one screen. Use the Windows program to play over a network.' }),
+      !server && h('p', { class: 'hint', text: online ? 'To play over a local network, use the Windows program.' : 'This page plays on one screen. Use the Windows program to play against someone on another PC.' }),
       app.home && h('p', { class: 'hint' }, 'You are on another PC’s copy of the game. ', h('a', { href: app.home, text: 'Back to my own copy' })),
     ),
     h('div', { class: 'menu-board' }, h('div', { class: 'board-square' }, canvas)),

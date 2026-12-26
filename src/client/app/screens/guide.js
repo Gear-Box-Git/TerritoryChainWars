@@ -62,7 +62,7 @@ export function openGuide(app, { onclose } = {}) {
     ['Arrows, Enter', 'Move over the board and act'],
     ['F', 'Fortify the cell under the cursor'],
     ['E', 'End the turn'],
-    ['U', 'Undo, except in a LAN game'],
+    ['U', 'Undo, except against a player on another PC'],
     ['Esc', 'Drop the chosen action, or open the menu'],
   ];
 

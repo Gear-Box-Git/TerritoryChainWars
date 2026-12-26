@@ -1,162 +1,34 @@
-import { Link, onServer, socketUrl } from './link.js';
+import { onServer, socketUrl } from './link.js';
+import { problem, takeSeat } from './lobby.js';
 import { readSeat, writeSeat } from './seat.js';
 
 const APP_ID = 'territory-chain-wars';
 const DEFAULT_PORT = 4747;
 
-/** A match against a player on another PC. See "Session" in docs/ARCHITECTURE.md. */
-class LanSession extends EventTarget {
-  kind = 'lan';
-  #link;
-
-  constructor(link, you, { state, names, score }) {
-    super();
-    this.#link = link;
-    this.you = you;
-    this.state = state;
-    this.names = names;
-    this.score = score;
-    /** The opponent's status, for a screen that opens after the `peer` event. */
-    this.peer = { connected: true, rematch: false, left: false };
-  }
-
-  canAct() {
-    return this.#link.connected && !this.state.result && this.state.current === this.you;
-  }
-
-  send(action) {
-    return this.#link.request({ t: 'act', action });
-  }
-
-  canUndo() {
-    return false;
-  }
-
-  async undo() {
-    return { ok: false };
-  }
-
-  rematch() {
-    return this.#link.request({ t: 'rematch' });
-  }
-
-  leave() {
-    writeSeat(null);
-    this.#link.leave();
-  }
-
-  /** @internal Called by the lobby with what the server sent. */
-  receive(message) {
-    const { t } = message;
-    if (t === 'peer') {
-      const { connected, rematch, left } = message;
-      this.peer = { connected, rematch, left };
-      this.emit('peer', this.peer);
-      return;
-    }
-    const wasOver = this.state.result !== null;
-    this.state = message.state;
-    this.score = message.score ?? this.score;
-    this.names = message.names ?? this.names;
-    const { state } = this;
-    if (t === 'update') {
-      this.emit('update', { action: message.action, events: message.events, state });
-    } else if (t === 'start' || (wasOver && !state.result)) {
-      // The second case is a rematch that began while this PC was cut off.
-      this.peer = { ...this.peer, rematch: false };
-      this.emit('start', { state });
-    } else {
-      this.emit('sync', { state });
-    }
-  }
-
-  /** @internal */
-  emit(type, detail) {
-    this.dispatchEvent(new CustomEvent(type, { detail }));
-  }
-}
-
-/** A seat at a table, from waiting for the opponent until the series ends. */
-class Lobby extends EventTarget {
-  session = null;
-  #link;
-
-  constructor(link, { code, urls, you, options }) {
-    super();
-    this.#link = link;
-    Object.assign(this, { code, urls, you, options });
-    link.addEventListener('message', ({ detail }) => this.#receive(detail));
-    link.addEventListener('welcome', () => this.session?.emit('link', { connected: true }));
-    link.addEventListener('lost', () => this.session?.emit('link', { connected: false }));
-    link.addEventListener('end', ({ detail }) => {
-      writeSeat(null);
-      (this.session ?? this).dispatchEvent(
-        new CustomEvent('closed', { detail: { message: detail.message } }),
-      );
-    });
-  }
-
-  cancel() {
-    writeSeat(null);
-    this.#link.leave();
-  }
-
-  #receive(message) {
-    if (this.session) {
-      this.session.receive(message);
-    } else if (message.t === 'start' || message.t === 'sync') {
-      this.session = new LanSession(this.#link, this.you, message);
-      this.dispatchEvent(new CustomEvent('ready', { detail: { session: this.session } }));
-    }
-  }
-}
-
-/**
- * Takes a seat. The promise settles before `ready` is sent, so whoever awaits it has
- * time to listen: the match comes in a later message.
- */
-function takeSeat(request) {
+/** Takes a seat on the server that served this page. */
+function takeLanSeat(request) {
   if (!onServer()) {
     return Promise.reject(problem('no-server', 'LAN games need the game program on one of the PCs.'));
   }
-  return new Promise((resolve, reject) => {
-    let seat = null;
-    const link = new Link(() => (seat ? { t: 'resume', ...seat } : request));
-    const failed = ({ detail }) => reject(problem(detail.code ?? 'offline', detail.message));
-    link.addEventListener('end', failed);
-    link.addEventListener(
-      'welcome',
-      ({ detail }) => {
-        link.removeEventListener('end', failed);
-        seat = { code: detail.code, token: detail.token };
-        writeSeat(seat);
-        resolve(new Lobby(link, detail));
-      },
-      { once: true },
-    );
-  });
-}
-
-function problem(code, message) {
-  return Object.assign(new Error(message), { code });
+  return takeSeat(request, { open: () => new WebSocket(socketUrl()) });
 }
 
 /** Opens a game on this server. Whoever hosts plays Blue. */
 export function hostGame({ name, options }) {
-  return takeSeat({ t: 'host', name, options });
+  return takeLanSeat({ t: 'host', name, options });
 }
 
 /** Joins a game on this server. Rejects with a message that can be shown. */
 export function joinGame({ code, name }) {
-  return takeSeat({ t: 'join', code: String(code ?? '').slice(0, 20), name });
+  return takeLanSeat({ t: 'join', code: String(code ?? '').slice(0, 20), name });
 }
 
 /** Returns to the game this window was in, or resolves to null. */
 export async function resumeGame() {
   const seat = readSeat();
-  if (!seat || !onServer()) return null;
+  if (!seat || seat.online || !onServer()) return null;
   try {
-    return await takeSeat({ t: 'resume', ...seat });
+    return await takeLanSeat({ t: 'resume', code: seat.code, token: seat.token });
   } catch (error) {
     if (error.code !== 'offline') writeSeat(null);
     return null;

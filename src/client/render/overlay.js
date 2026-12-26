@@ -1,4 +1,4 @@
-import { COLOR, HEADING_FONT, PLAYER, alpha, mix } from './theme.js';
+import { COLOR, HEADING_FONT, PLAYER, alpha } from './theme.js';
 import { ACTION_ICON, roundedRect, star } from './shapes.js';
 import { paintCutBadge } from './tiles.js';
 
@@ -46,7 +46,7 @@ export function drawOverlay(ctx, grid, cells, bases, { targets = [], dim = false
 /** Puts every cell that the chosen action cannot use in the shade. */
 function drawDim(ctx, { u, corner }, cells, targets) {
   const usable = new Set(targets.map(({ index }) => index));
-  ctx.fillStyle = alpha(COLOR.shadow, 0.5);
+  ctx.fillStyle = alpha('#eadfa8', 0.62);
   cells.forEach((_, i) => {
     if (usable.has(i)) return;
     const { x, y } = corner(i);
@@ -69,7 +69,7 @@ function drawTarget(ctx, { u, dpr, corner }, index, type) {
   }
   ctx.lineCap = 'round';
   const width = Math.max(1.6 * dpr, u * 0.045);
-  outlined(ctx, width, type === 'attack' ? COLOR.amber : '#ffffff', alpha(COLOR.shadow, 0.75));
+  outlined(ctx, width, type === 'attack' ? COLOR.ink : COLOR.violet, alpha(COLOR.paper, 0.9));
 }
 
 function drawBadge(ctx, { u, dpr, corner }, index, type, slot) {
@@ -80,12 +80,12 @@ function drawBadge(ctx, { u, dpr, corner }, index, type, slot) {
   ctx.translate(slot % 2 ? x + r * 0.9 : x + u - r * 0.9, y + u - r * 0.9);
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = attack ? '#1c130b' : COLOR.ink;
+  ctx.fillStyle = attack ? COLOR.ink : COLOR.paper;
   ctx.fill();
-  ctx.strokeStyle = attack ? COLOR.amber : COLOR.table;
+  ctx.strokeStyle = attack ? COLOR.paper : COLOR.violet;
   ctx.lineWidth = Math.max(dpr, r * 0.14);
   ctx.stroke();
-  ctx.fillStyle = attack ? COLOR.amber : COLOR.table;
+  ctx.fillStyle = attack ? COLOR.amber : COLOR.violet;
   ACTION_ICON[type](ctx, r * 0.6);
   ctx.restore();
 }
@@ -93,8 +93,8 @@ function drawBadge(ctx, { u, dpr, corner }, index, type, slot) {
 function drawFocus(ctx, { u, dpr, corner }, index) {
   const { x, y } = corner(index);
   const out = u * 0.01;
-  roundedRect(ctx, x - out, y - out, u + out * 2, u + out * 2, u * 0.16);
-  outlined(ctx, Math.max(2 * dpr, u * 0.06), COLOR.ink, alpha(COLOR.shadow, 0.9));
+  roundedRect(ctx, x - out, y - out, u + out * 2, u + out * 2, u * 0.3);
+  outlined(ctx, Math.max(2 * dpr, u * 0.055), COLOR.ink, alpha(COLOR.paper, 0.95));
 }
 
 function drawForecast(ctx, grid, cells, bases, { state, events }) {
@@ -122,7 +122,7 @@ function drawForecast(ctx, grid, cells, bases, { state, events }) {
       if (column === columns - 1 || !same(i + 1)) { ctx.moveTo(x + u, y); ctx.lineTo(x + u, y + u); }
     }
     ctx.lineCap = 'round';
-    outlined(ctx, Math.max(2 * dpr, u * 0.065), mix(PLAYER[player].pale, '#ffffff', 0.35), alpha(PLAYER[player].deep, 0.95));
+    outlined(ctx, Math.max(2 * dpr, u * 0.065), PLAYER[player].deep, alpha(COLOR.paper, 0.95));
   }
 
   for (const event of events) {
@@ -143,18 +143,19 @@ function drawBaseMark(ctx, { u, dpr, corner }, index) {
   const { x, y } = corner(index);
   ctx.save();
   ctx.translate(x + u / 2, y + u / 2);
-  roundedRect(ctx, -u * 0.5, -u * 0.5, u, u, u * 0.14);
-  ctx.fillStyle = alpha(COLOR.shadow, 0.55);
+  ctx.beginPath();
+  ctx.arc(0, 0, u * 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = alpha(COLOR.paper, 0.6);
   ctx.fill();
-  outlined(ctx, Math.max(3 * dpr, u * 0.1), COLOR.amber, COLOR.shadow);
+  outlined(ctx, Math.max(3 * dpr, u * 0.1), COLOR.amber, COLOR.amberDeep);
   star(ctx, u * 0.4, 0.55, 8);
   ctx.fillStyle = COLOR.amber;
   ctx.fill();
-  ctx.strokeStyle = COLOR.shadow;
+  ctx.strokeStyle = COLOR.amberDeep;
   ctx.lineWidth = Math.max(dpr, u * 0.05);
   ctx.stroke();
   star(ctx, u * 0.2);
-  ctx.fillStyle = COLOR.table;
+  ctx.fillStyle = COLOR.ink;
   ctx.fill();
   ctx.restore();
 }
@@ -165,21 +166,21 @@ function drawExplosionCount(ctx, { u, dpr, corner, columns }, { events }, focus)
   if (!explosions.length) return;
   const index = focus >= 0 ? focus : explosions[0].index;
   const { x, y } = corner(index);
-  const size = Math.max(13 * dpr, u * 0.32);
+  const size = Math.max(12 * dpr, u * 0.28);
   const text = `×${explosions.length}`;
   ctx.font = `700 ${size}px ${HEADING_FONT}`;
   const height = size * 1.3;
-  const width = ctx.measureText(text).width + size * 1.55;
+  const width = ctx.measureText(text).width + size * 1.75;
   const atRight = index % columns > columns / 2;
   const left = atRight ? x + u - width + u * 0.1 : x - u * 0.1;
   const top = index < columns ? y + u * 0.9 : y - height * 0.72;
-  roundedRect(ctx, left, top, width, height, height * 0.28);
+  roundedRect(ctx, left, top, width, height, height / 2);
   ctx.fillStyle = COLOR.amber;
   ctx.fill();
-  ctx.strokeStyle = COLOR.table;
+  ctx.strokeStyle = COLOR.ink;
   ctx.lineWidth = Math.max(1.5 * dpr, size * 0.1);
   ctx.stroke();
-  ctx.fillStyle = COLOR.table;
+  ctx.fillStyle = COLOR.ink;
   ctx.save();
   ctx.translate(left + size * 0.68, top + height / 2);
   star(ctx, size * 0.42, 0.5, 8);

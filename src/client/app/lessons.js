@@ -46,7 +46,7 @@ export const LESSONS = [
       {
         type: ACTION.CHARGE,
         index: 8,
-        say: 'The amber line means that one more energy sets it off. Click it again.',
+        say: 'The amber ring means that one more energy sets it off. Click it again.',
       },
     ],
     done: 'The cell sent 1 energy to each neighbour, and those cells are now yours. It keeps its owner, even with no energy left. A neighbour that fills up explodes as well, and that is how chain reactions start.',

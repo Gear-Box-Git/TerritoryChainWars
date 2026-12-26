@@ -1,25 +1,29 @@
 /** Canvas equivalents of the colour tokens in styles/tokens.css. */
 export const COLOR = Object.freeze({
-  table: '#16211d',
-  tableRaised: '#1f2d28',
-  line: '#35463f',
-  stone: '#d9d4c5',
-  stoneDim: '#a9a697',
-  ink: '#f1ede1',
-  inkSoft: '#b4bcb2',
-  amber: '#f2b13c',
-  shadow: '#070c0a',
+  table: '#cfe9e4',
+  dish: '#ffffff',
+  dishEdge: '#a7cfc8',
+  agar: '#f3e6ad',
+  agarPale: '#fdf7cf',
+  agarDeep: '#cdb967',
+  ink: '#1b3a38',
+  inkSoft: '#46625f',
+  paper: '#ffffff',
+  amber: '#ffc02e',
+  amberDeep: '#8a5200',
+  violet: '#7546ab',
+  shadow: '#1f5a5a',
 });
 
-/** Enamel shades by owner. Index 0 is bare stone; 3 is a drawn match. */
+/** Shades by owner: membrane, nucleus and body. Index 0 is bare agar; 3 is a drawn match. */
 export const PLAYER = Object.freeze([
-  { main: '#cbc5b4', deep: '#8d897b', pale: '#e6e1d3' },
-  { main: '#2f6fd6', deep: '#1b4390', pale: '#a9c8f7' },
-  { main: '#d8452e', deep: '#8e2719', pale: '#f8b8a8' },
-  { main: '#b4bcb2', deep: '#35463f', pale: '#f1ede1' },
+  { main: '#cdb967', deep: '#9a8438', pale: '#fdf7cf' },
+  { main: '#1d6fb8', deep: '#0c3f78', pale: '#7cc4ea' },
+  { main: '#c22f4d', deep: '#7a1030', pale: '#f79aa2' },
+  { main: '#5f7c79', deep: '#2f4a47', pale: '#dcebe8' },
 ]);
 
-export const HEADING_FONT = '"Barlow Condensed", "Arial Narrow", sans-serif';
+export const HEADING_FONT = 'Comfortaa, "Trebuchet MS", sans-serif';
 
 const channels = (hex) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
 
@@ -33,13 +37,13 @@ export function alpha(hex, opacity) {
   return `rgba(${channels(hex).join(',')},${opacity})`;
 }
 
-/** Shades of an owned tile. A tile without supply loses most of its colour. */
-export function enamel(owner, supplied = true) {
+/** Shades of a colony cell. Without supply it starves and loses most of its colour. */
+export function tint(owner, supplied = true) {
   const shade = PLAYER[owner];
   if (supplied || owner === 0) return shade;
   return {
-    main: mix(shade.main, '#6e746f', 0.66),
-    deep: mix(shade.deep, '#3b423e', 0.66),
-    pale: mix(shade.pale, '#a3a8a2', 0.7),
+    main: mix(shade.main, '#8b9694', 0.6),
+    deep: mix(shade.deep, '#5c6664', 0.6),
+    pale: mix(shade.pale, '#cfd3cc', 0.78),
   };
 }

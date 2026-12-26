@@ -98,7 +98,7 @@ export function openGuide(app, { onclose } = {}) {
     ),
     part(
       'Explosions',
-      p('The beads show the energy in a cell, and the empty sockets show how much more it takes. When the energy reaches capacity, the cell explodes: it spends that energy and gives 1 to every neighbour. Neutral and enemy neighbours become yours, and enemy cells lose their fortification.'),
+      p('The solid dots show the energy in a cell, and the empty rings show how much more it takes. When the energy reaches capacity, the cell explodes: it spends that energy and gives 1 to every neighbour. Neutral and enemy neighbours become yours, and enemy cells lose their fortification.'),
       beforeAfter(
         scene('. b1 .\n b1 b3 r1\n . . .'),
         { type: ACTION.CHARGE, index: 4 },

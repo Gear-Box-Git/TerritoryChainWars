@@ -60,6 +60,7 @@ session.state        // current GameState
 session.you          // 1 or 2 against another PC; your side against the computer; 0 when two people share a PC
 session.names        // [null, 'Blue name', 'Red name']
 session.score        // [null, blueWins, redWins] for this series
+session.clock        // TurnClock of the current turn, or null without a turn limit
 session.canAct()     // true if someone at this PC may act now
 session.send(action) // Promise<{ ok, code?, message? }>
 session.computer     // local only: null, or { player, level }
@@ -72,13 +73,20 @@ session.leave()
 Events (`CustomEvent`, payload in `detail`):
 
 - `start` `{ state }`: a match began, a rematch included.
-- `update` `{ action, events, state }`: an action was played.
+- `update` `{ action, events, state, timeUp }`: an action was played. `timeUp` marks a turn that the turn limit ended.
 - `sync` `{ state }`: show this state without animation (undo, reconnect).
 - `peer` `{ connected, rematch, left }`: status of the opponent on another PC.
 - `link` `{ connected }`: this PC's own connection to the host.
 - `closed` `{ message }`: the match cannot go on.
 
 `src/client/app/local-session.js` exports `LocalSession`. Against the computer it has two more members: `computerToMove`, and `computerAction()`, a promise of its next action. The match screen asks for the action once the board has come to rest and plays it with `send`, so the computer never runs ahead of the animation and stops while a menu is open.
+
+### Countdowns
+
+`src/engine/clock.js` has `TurnClock`, a countdown that can be paused and sent as JSON. There are two countdowns:
+
+- **Turn limit** (`options.turnLimit`, in seconds). For a match between two PCs, `Rooms` keeps the clock and ends the turn, so both players see the same time and neither can stretch it. The clock stands still while the player whose turn it is has no connection. For a match on one PC the match screen runs `session.clock`, which stops while a menu is open or the window is hidden. The computer has no clock.
+- **Nothing left to do**. When the current player has no legal move, the match screen of that player counts 5 seconds from the moment the board is at rest, then sends `end`. The opponent's screen shows the same countdown but sends nothing.
 
 `src/client/net/lan.js` exports the LAN API:
 

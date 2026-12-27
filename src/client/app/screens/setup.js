@@ -10,6 +10,8 @@ import { screenHead } from './parts.js';
 
 const KEY = 'tcw.setup';
 const ROUND_LIMITS = [0, 30, 50, 80];
+/** Seconds per turn. */
+const TURN_LIMITS = [[0, 'None'], [30, '30 s'], [60, '60 s'], [90, '90 s'], [120, '2 min']];
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
 /** The choices made last time, or sensible ones. */
@@ -21,6 +23,7 @@ function remembered() {
     seed: options?.seed ?? newSeed(),
     size: options?.size ?? 12,
     roundLimit: ROUND_LIMITS.includes(options?.roundLimit) ? options.roundLimit : 0,
+    turnLimit: TURN_LIMITS.some(([seconds]) => seconds === options?.turnLimit) ? options.turnLimit : 0,
     names: [null, cleanName(raw.names?.[1], ''), cleanName(raw.names?.[2], '')],
     level: levelOf(raw.level)?.id ?? LEVELS[0].id,
     side: raw.side === RED ? RED : BLUE,
@@ -42,8 +45,8 @@ export function setupScreen(app, { mode }) {
   const solo = mode === 'computer';
   const setup = remembered();
   const options = () => {
-    const { mapId, seed, size, roundLimit } = setup;
-    return cleanOptions(mapId === RANDOM_MAP_ID ? { mapId, seed, size, roundLimit } : { mapId, roundLimit });
+    const { mapId, seed, size, roundLimit, turnLimit } = setup;
+    return cleanOptions(mapId === RANDOM_MAP_ID ? { mapId, seed, size, roundLimit, turnLimit } : { mapId, roundLimit, turnLimit });
   };
 
   const preview = h('canvas', { class: 'preview-map', role: 'img', 'aria-label': 'Map preview' });
@@ -210,6 +213,10 @@ export function setupScreen(app, { mode }) {
           setup.roundLimit = n;
         }),
         h('p', { class: 'hint', text: 'With a limit, the player with the most supplied cells wins when the rounds run out.' }),
+        segmented('timer', 'Turn timer', TURN_LIMITS, setup.turnLimit, (seconds) => {
+          setup.turnLimit = seconds;
+        }),
+        h('p', { class: 'hint', text: solo ? 'Your turn ends when the time is up. The computer has no timer.' : 'A turn ends when its time is up.' }),
         error,
         start,
       ),

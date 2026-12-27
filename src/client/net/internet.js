@@ -6,7 +6,7 @@ import { answer, brokerId, dial } from './peer.js';
 import { readSeat, readTable, writeSeat, writeTable } from './seat.js';
 
 /** Raise this when the messages or the rules change, so that unequal versions do not meet. */
-const VERSION = 1;
+const VERSION = 2;
 const CODE_LENGTH = 6;
 /** Long enough to find the host, exchange addresses and try every way through. */
 const CONNECT_MS = 28_000;
@@ -42,7 +42,7 @@ class Table {
   onservice = () => {};
   #rooms = new Rooms({
     limits: { codeLength: CODE_LENGTH },
-    onChange: () => this.#rooms.busy || this.close(),
+    onChange: () => (this.#rooms.busy ? this.#changed() : this.close()),
   });
   #guests = new Set();
   #broker = null;
@@ -150,7 +150,7 @@ class Table {
     }
   }
 
-  /** Remembers the room for a reload, once a new match has been dealt. */
+  /** Remembers the room for a reload, once a new match has been dealt or a turn has run out. */
   #changed() {
     setTimeout(() => this.#save());
   }

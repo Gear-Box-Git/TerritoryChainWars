@@ -84,6 +84,7 @@ const notes = (kit, at, gap, pitches, peak, length) =>
 export const SOUNDS = {
   click: { play: (kit, at) => clack(kit, at, 1250, 0.16) },
   hover: { play: (kit, at) => tone(kit, at, { from: 1500, peak: 0.018, length: 0.03, echo: 0 }) },
+  tick: { play: (kit, at) => clack(kit, at, 1900, 0.2) },
   error: {
     play(kit, at) {
       thud(kit, at, 105, 0.3, 0.12);

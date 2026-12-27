@@ -1,4 +1,4 @@
-import { applyAction, cleanOptions, createGame, MAPS, RANDOM_MAP_ID } from './index.js';
+import { ACTION, TurnClock, applyAction, cleanOptions, createGame, MAPS, RANDOM_MAP_ID } from './index.js';
 import { cleanName, isPlainObject } from './text.js';
 
 // No vowels, so codes never spell words, and nothing that looks like something else.
@@ -90,6 +90,9 @@ export class Rooms {
       state: null,
       first: 1,
       score: [null, 0, 0],
+      /** Time left for the current turn, or null in a match without a turn limit. */
+      clock: null,
+      timer: 0,
       touched: this.now(),
     };
     this.byCode.set(room.code, room);
@@ -126,6 +129,7 @@ export class Rooms {
       previous.seat = null;
       previous.drop('replaced');
     }
+    this.#runClock(room);
     const answer = this.#welcome(room, player);
     queueMicrotask(() => {
       if (seat.conn !== conn || !room.state) return;
@@ -145,10 +149,19 @@ export class Rooms {
     // Take only the known fields: the action is passed on to the other player.
     const move = { type: action.type };
     if (action.index !== undefined) move.index = action.index;
+    const problem = this.#play(room, move, player);
+    if (problem) return problem;
+    room.touched = this.now();
+    return { ok: true };
+  }
+
+  /** Plays an action and tells both players. Returns a refusal, or null. */
+  #play(room, move, player, { timeUp = false } = {}) {
+    const { turn } = room.state;
     const result = applyAction(room.state, move, player);
     if (!result.ok) return refuse(result.code, result.message);
     room.state = result.state;
-    room.touched = this.now();
+    if (result.state.turn !== turn || result.state.result) this.#dealClock(room);
     if (result.state.result && result.state.result.winner !== 3) {
       room.score[result.state.result.winner] += 1;
     }
@@ -159,8 +172,37 @@ export class Rooms {
       events: result.events,
       state: result.state,
       score: room.score,
+      clock: room.clock,
+      timeUp,
     });
-    return { ok: true };
+    return null;
+  }
+
+  /** Gives the current player a fresh clock, if the match has a turn limit. */
+  #dealClock(room) {
+    const { options, result } = room.state;
+    room.clock = options.turnLimit && !result ? new TurnClock(options.turnLimit * 1000, this.now) : null;
+    this.#runClock(room);
+  }
+
+  /** The clock runs only while the player whose turn it is has a connection. */
+  #runClock(room) {
+    clearTimeout(room.timer);
+    if (!room.clock) return;
+    if (!room.seats[room.state.current].conn) {
+      room.clock.pause();
+      return;
+    }
+    room.clock.start();
+    room.timer = setTimeout(() => this.#checkClock(room), room.clock.left);
+    room.timer.unref?.();
+  }
+
+  #checkClock(room) {
+    if (room.clock.left > 0) return this.#runClock(room);
+    // This does not count as somebody touching the room, or two absent players would keep it forever.
+    this.#play(room, { type: ACTION.END }, room.state.current, { timeUp: true });
+    return this.onChange();
   }
 
   rematch(conn) {
@@ -194,6 +236,7 @@ export class Rooms {
     if (!room || room.seats[player].conn !== conn) return;
     room.seats[player].conn = null;
     room.seats[player].lostAt = this.now();
+    this.#runClock(room);
     this.#tellPeerStatus(room, player);
     this.onChange();
   }
@@ -235,18 +278,20 @@ export class Rooms {
   snapshot(code) {
     const room = this.byCode.get(code);
     if (!room) return null;
-    const { address, options, state, first, score } = room;
+    const { address, options, state, first, score, clock } = room;
     const seats = room.seats.map((seat) => seat && { name: seat.name, token: seat.token, rematch: seat.rematch, left: seat.left });
-    return { code, address, options, state, first, score, seats };
+    return { code, address, options, state, first, score, clock, seats };
   }
 
   /** Brings a room back. Both seats wait for their players to resume. */
-  restore({ seats, ...room }) {
+  restore({ seats, clock, ...room }) {
     const now = this.now();
     this.byCode.set(room.code, {
       ...room,
       seats: seats.map((seat) => seat && { ...seat, conn: null, lostAt: now }),
       touched: now,
+      clock: TurnClock.from({ left: clock?.left }, this.now),
+      timer: 0,
     });
   }
 
@@ -290,12 +335,14 @@ export class Rooms {
       state: room.state,
       names: [null, room.seats[1].name, room.seats[2].name],
       score: room.score,
+      clock: room.clock,
     };
   }
 
   #start(room) {
     room.state = createGame(room.options, room.first);
     room.touched = this.now();
+    this.#dealClock(room);
     for (const player of [1, 2]) room.seats[player].rematch = false;
     this.#broadcast(room, { t: 'start', ...this.#snapshot(room) });
     for (const player of [1, 2]) {
@@ -316,6 +363,7 @@ export class Rooms {
       connected: seat.conn !== null,
       rematch: seat.rematch,
       left: seat.left,
+      clock: room.clock,
     });
   }
 
@@ -335,6 +383,7 @@ export class Rooms {
 
   #close(room, message) {
     if (!this.byCode.delete(room.code)) return;
+    clearTimeout(room.timer);
     for (const seat of room.seats) {
       if (!seat?.conn) continue;
       seat.conn.send({ t: 'closed', message });

@@ -1,5 +1,5 @@
 import {
-  ACTION, BLUE, RED, RULES, applyAction, cleanOptions, createGame, opponentOf, refreshDerived,
+  ACTION, BLUE, RED, RULES, TurnClock, applyAction, cleanOptions, createGame, opponentOf, refreshDerived,
 } from '../../engine/index.js';
 import { levelOf } from '../ai/levels.js';
 import { readStored, writeStored } from './storage.js';
@@ -98,6 +98,11 @@ export class LocalSession extends EventTarget {
   #think = null;
   /** The rest of the turn that the computer has decided on, or null. */
   #plan = null;
+  /**
+   * Time left for the current turn. Null without a turn limit and while the computer moves.
+   * The match screen starts and pauses it, and ends the turn at 0.
+   */
+  clock = null;
 
   /** @param {{ options?: object, names?: string[], score?: number[], state?: object, computer?: { player: 1|2, level: string } }} setup */
   constructor({ options, names = [], score, state, computer = null }) {
@@ -107,6 +112,7 @@ export class LocalSession extends EventTarget {
     this.names = [null, cleanName(names[1], 'Blue'), cleanName(names[2], 'Red')];
     this.score = score ?? [null, 0, 0];
     this.state = state ?? createGame(options, BLUE);
+    this.#dealClock();
     this.#save();
   }
 
@@ -153,11 +159,14 @@ export class LocalSession extends EventTarget {
     if (byComputer) this.#plan = this.#plan?.length > 1 ? this.#plan.slice(1) : null;
     if (byComputer || action.type === ACTION.END || result.state.result) this.#history = [];
     else this.#history.push(this.state);
+    const timeUp = action.type === ACTION.END && this.clock?.left === 0;
+    const newTurn = result.state.turn !== this.state.turn;
     this.state = result.state;
+    if (newTurn || this.state.result) this.#dealClock();
     const winner = this.state.result?.winner;
     if (winner === BLUE || winner === RED) this.score[winner] += 1;
     this.#save();
-    emit(this, 'update', { action, events: result.events, state: this.state });
+    emit(this, 'update', { action, events: result.events, state: this.state, timeUp });
     return { ok: true };
   }
 
@@ -178,12 +187,18 @@ export class LocalSession extends EventTarget {
     this.#think = null;
     this.#plan = null;
     this.state = createGame(this.state.options, opponentOf(this.state.first));
+    this.#dealClock();
     this.#save();
     emit(this, 'start', { state: this.state });
   }
 
   /** The match stays saved and can be continued from the menu. */
   leave() {}
+
+  #dealClock() {
+    const { turnLimit } = this.state.options;
+    this.clock = turnLimit && this.canAct() ? new TurnClock(turnLimit * 1000) : null;
+  }
 
   #save() {
     if (this.state.result) return clearSavedMatch();

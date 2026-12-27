@@ -398,7 +398,7 @@ test('abandoned rooms disappear', () => {
   assert.equal(rooms.busy, false);
 });
 
-test('discovery finds games of other servers and forgets them', async () => {
+test('discovery finds games of other servers and forgets them', async (t) => {
   const port = await new Promise((resolve) => {
     const probe = dgram.createSocket('udp4').bind(0, () => {
       const free = probe.address().port;
@@ -407,18 +407,21 @@ test('discovery finds games of other servers and forgets them', async () => {
   });
   const settings = { port, announceMs: 50, expiryMs: 400 };
   const [one, two] = await Promise.all([start({ discovery: settings }), start({ discovery: settings })]);
+  // Also after a failure, or the open servers would keep the test run from ending.
+  t.after(() => Promise.all([one.close(), two.close()]));
   const host = await client(one.port);
   const seat = await host.ask({ t: 'host', name: 'Ada', options: OPTIONS });
   const seen = async (server) => JSON.parse((await get(server.port, '/api/games')).body).network;
-  const until = async (ready) => {
+  const until = async (goal, ready) => {
+    let list;
     for (let i = 0; i < 60; i += 1) {
-      const list = await seen(two);
+      list = await seen(two);
       if (ready(list)) return list;
       await sleep(50);
     }
-    throw new Error('Discovery did not get there');
+    throw new Error(`Discovery did not get there: ${goal}. It lists ${JSON.stringify(list)}`);
   };
-  const [game] = await until((list) => list.length);
+  const [game] = await until('find the game', (list) => list.length);
   assert.equal(game.code, seat.code);
   assert.equal(game.mapName, 'Crossroads');
   assert.equal(new URL(game.url).port, String(one.port));
@@ -426,6 +429,7 @@ test('discovery finds games of other servers and forgets them', async () => {
 
   // Hostile datagrams.
   const socket = dgram.createSocket('udp4');
+  t.after(() => socket.close());
   const send = (text) => new Promise((resolve) => socket.send(text, port, '127.0.0.1', resolve));
   const base = { app: 'territory-chain-wars/1', id: 'evil', port: 80 };
   await send('{');
@@ -434,15 +438,13 @@ test('discovery finds games of other servers and forgets them', async () => {
   await send(JSON.stringify({ ...base, games: 'x' }));
   await send(JSON.stringify({ ...base, port: '80/x', games: [{ code: 'AAAA' }] }));
   await send(JSON.stringify({ ...base, games: [null, 1, { code: '<b>' }, { code: 'QQQQ', host: '\u0000x\u202e', mapId: 'nope', url: 'http://evil/' }] }));
-  const list = await until((l) => l.some((g) => g.code === 'QQQQ'));
+  const list = await until('hear a direct datagram', (l) => l.some((g) => g.code === 'QQQQ'));
   assert.deepEqual(list.find((g) => g.code === 'QQQQ'), {
     code: 'QQQQ', host: 'x', mapId: '', mapName: 'Unknown map', url: 'http://127.0.0.1:80/',
   });
-  await until((l) => l.every((g) => g.code === seat.code)); // expired
+  await until('forget the other server', (l) => l.every((g) => g.code === seat.code)); // expired
   await host.ask({ t: 'leave' });
-  await until((l) => l.length === 0);
-  socket.close();
-  await Promise.all([one.close(), two.close()]);
+  await until('notice that the game is gone', (l) => l.length === 0);
 });
 
 test('discovery says goodbye, and one PC cannot crowd out the others', async () => {

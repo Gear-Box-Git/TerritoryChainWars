@@ -415,7 +415,8 @@ test('discovery finds games of other servers and forgets them', async (t) => {
   const until = async (goal, ready) => {
     let list;
     for (let i = 0; i < 60; i += 1) {
-      list = await seen(two);
+      // Both share a port. Of a packet sent straight to it, Windows gives the first one a copy, Linux the last.
+      list = [...await seen(one), ...await seen(two)];
       if (ready(list)) return list;
       await sleep(50);
     }
@@ -425,6 +426,7 @@ test('discovery finds games of other servers and forgets them', async (t) => {
   assert.equal(game.code, seat.code);
   assert.equal(game.mapName, 'Crossroads');
   assert.equal(new URL(game.url).port, String(one.port));
+  assert.equal((await seen(two)).length, 1);
   assert.deepEqual(await seen(one), [], 'its own games are not "network" games');
 
   // Hostile datagrams.

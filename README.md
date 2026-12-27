@@ -53,7 +53,6 @@ Each turn gives you three action points. Unused ones are lost.
 - An explosion that reaches the enemy base captures it and wins the match. Bases cannot be attacked directly.
 - Cells must be linked to your base to expand, attack or bring in resources.
 - Your base and each supplied resource node give one resource per turn. The first player gets no income on the opening turn, and the second player gets two extra on theirs, which evens out the advantage of moving first.
-
 - When you have nothing left to do, a 5 second countdown ends your turn. A turn timer for the whole turn (30 to 120 seconds) can be switched on when you set up a match.
 
 The game has an interactive tutorial and a full rules page.

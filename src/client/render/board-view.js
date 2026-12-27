@@ -430,10 +430,13 @@ export class BoardView {
 
   #paintBoard(ctx) {
     ctx.drawImage(this.#trayImage, 0, 0);
+    const bases = this.#state.bases.slice(1);
     this.cells.forEach((_, i) => {
-      if (!this.#motion.has(i)) this.#drawCell(ctx, i, this.reduced);
+      if (!this.#motion.has(i) && !bases.includes(i)) this.#drawCell(ctx, i, this.reduced);
     });
-    for (const i of this.#motion.keys()) this.#drawCell(ctx, i);
+    for (const i of this.#motion.keys()) if (!bases.includes(i)) this.#drawCell(ctx, i);
+    // The flagella of a base reach into the cells around it, which would cover them.
+    for (const i of bases) this.#drawCell(ctx, i, this.reduced);
   }
 
   #lookOf(index) {

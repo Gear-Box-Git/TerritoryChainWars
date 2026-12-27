@@ -10,6 +10,13 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 export const coord = (state, index) =>
   String.fromCharCode(65 + (index % state.width)) + (Math.floor(index / state.width) + 1);
 
+/** 75 seconds as "1:15". */
+export const clockText = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** The limits of a match in one line, or '' when it has none. */
+export const limitsText = ({ roundLimit, turnLimit }) =>
+  [roundLimit && plural(roundLimit, 'round'), turnLimit && `${turnLimit} seconds per turn`].filter(Boolean).join(', ');
+
 export const possessive = (name) => `${name}'s`;
 
 export const ACTION_NAMES = {

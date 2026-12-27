@@ -1,6 +1,6 @@
 import { spacedCode } from '../../net/internet.js';
 import { button, h } from '../dom.js';
-import { mapTitle } from '../wording.js';
+import { limitsText, mapTitle } from '../wording.js';
 import { screenHead } from './parts.js';
 
 const shortAddress = (url) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -75,7 +75,7 @@ export function hostScreen(app, { lobby }) {
         { class: 'lobby-steps' },
         h('ol', {}, steps.map(([title, text]) => h('li', {}, h('h3', { text: title }), h('p', { text })))),
         h('p', { class: 'waiting', role: 'status' }, h('span', { class: 'waiting-beads', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), 'The match starts as soon as they join.'),
-        lobby.options && h('p', { class: 'hint', text: `${mapTitle(lobby.options)}${lobby.options.roundLimit ? `, ${lobby.options.roundLimit} rounds` : ''}` }),
+        lobby.options && h('p', { class: 'hint', text: [mapTitle(lobby.options), limitsText(lobby.options)].filter(Boolean).join(', ') }),
         service,
         !online && app.server?.lan === false && h('p', { class: 'notice', text: 'This PC does not seem to be on a network. Connect both PCs to the same Wi-Fi or router first.' }),
         h('p', { class: 'hint', text: online ? 'Keep this window open. The game runs on your PC, and your friend connects to it directly.' : 'If Windows asks about network access, allow it for private networks.' }),

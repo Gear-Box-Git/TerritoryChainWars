@@ -9,6 +9,8 @@ import { RANDOM_MAP_ID, RANDOM_SIZES, generateMap } from './generator.js';
  * @property {number} [seed]       Random map only: 32-bit unsigned seed.
  * @property {number} [size]       Random map only: one of RANDOM_SIZES.
  * @property {number} [roundLimit] 0 for none. Otherwise most territory wins after that many rounds.
+ * @property {number} [turnLimit]  Seconds per turn, 0 for no limit. The engine has no clock: whoever
+ *                                 runs the match ends the turn when the time is up.
  *
  * @typedef {{type: string, index?: number}} Action
  *
@@ -33,14 +35,17 @@ export function cleanOptions(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const roundLimit = raw.roundLimit ?? 0;
   if (!Number.isInteger(roundLimit) || roundLimit < 0 || roundLimit > 999) return null;
+  const turnLimit = raw.turnLimit ?? 0;
+  if (!Number.isInteger(turnLimit)) return null;
+  if (turnLimit !== 0 && (turnLimit < RULES.MIN_TURN_LIMIT || turnLimit > RULES.MAX_TURN_LIMIT)) return null;
   if (raw.mapId === RANDOM_MAP_ID) {
     const { seed, size = 12 } = raw;
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
     if (!RANDOM_SIZES.includes(size)) return null;
-    return { mapId: RANDOM_MAP_ID, seed, size, roundLimit };
+    return { mapId: RANDOM_MAP_ID, seed, size, roundLimit, turnLimit };
   }
   if (!MAPS.some((m) => m.id === raw.mapId)) return null;
-  return { mapId: raw.mapId, roundLimit };
+  return { mapId: raw.mapId, roundLimit, turnLimit };
 }
 
 /** The terrain that a set of options produces. Also useful for map thumbnails. */

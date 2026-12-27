@@ -137,7 +137,7 @@ describe('server', () => {
   test('a player who drops comes back to the same match', async () => {
     const { blue, red, seat2 } = await match(port);
     red.ws.terminate();
-    assert.deepEqual(await blue.next('peer'), { t: 'peer', connected: false, rematch: false, left: false });
+    assert.deepEqual(await blue.next('peer'), { t: 'peer', connected: false, rematch: false, left: false, clock: null });
     await blue.ask(blue.act('charge', 0));
     await blue.ask(blue.act('end'));
 
@@ -180,7 +180,7 @@ describe('server', () => {
     assert.deepEqual(third.score, [null, 1, 1]);
     await red.ask({ t: 'leave' });
     assert.equal((await blue.next('peer')).rematch, true); // from red's request above
-    assert.deepEqual(await blue.next('peer'), { t: 'peer', connected: false, rematch: false, left: true });
+    assert.deepEqual(await blue.next('peer'), { t: 'peer', connected: false, rematch: false, left: true, clock: null });
     assert.match((await blue.next('closed')).message, /Bo b left/);
     blue.ws.close();
     red.ws.close();

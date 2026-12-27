@@ -136,6 +136,11 @@ export function openGuide(app, { onclose } = {}) {
       p('Matches have no limit unless you set one. With a limit, the player with the most supplied cells wins when the rounds run out. If that is level, the most energy wins.'),
     ),
     part(
+      'Time',
+      p('When you have nothing left to do, a 5 second countdown ends your turn. End it sooner yourself, or undo a move to stop the countdown. Undo does not work against a player on another PC.'),
+      p('You can also set a turn timer before a match. When it runs out, the turn ends and unused action points are lost.'),
+    ),
+    part(
       'Controls',
       h(
         'dl',

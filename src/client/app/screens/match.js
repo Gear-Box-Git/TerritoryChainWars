@@ -1,4 +1,4 @@
-import { ACTION, applyAction, hasMoves, legalTargets, whyIllegal } from '../../../engine/index.js';
+import { ACTION, TurnClock, applyAction, hasMoves, legalTargets, whyIllegal } from '../../../engine/index.js';
 import { BoardView } from '../../render/board-view.js';
 import { BoardInput } from '../board-input.js';
 import { button, h } from '../dom.js';
@@ -17,6 +17,12 @@ const CONFIRM_MS = 3500;
 /** Pause before each action of the computer, so that its turn can be followed. */
 const COMPUTER_PAUSE = 450;
 const COMPUTER_PAUSE_STILL = 1000;
+/** How long a player with nothing left to do still has before the turn ends by itself. */
+const SPENT_MS = 5000;
+const TICK_MS = 100;
+/** The last seconds of a turn limit stand out, and the very last ones are heard. */
+const URGENT_SECONDS = 10;
+const HEARD_SECONDS = 5;
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 /** The match itself, for a local, LAN or internet session alike. */
@@ -30,6 +36,7 @@ export function matchScreen(app, { session, resumed = false }) {
   let via = isTouch() ? 'touch' : 'mouse';
   let confirming = 0;
   let computerTimer = 0;
+  let ticker = 0;
   let sending = false;
   let closed = false;
   let result = null;
@@ -38,6 +45,11 @@ export function matchScreen(app, { session, resumed = false }) {
   /** True while the animation shows more than a simple move, so a click only skips it. */
   let mustWatch = false;
   let rematchAsked = false;
+  /** The countdown of a player with nothing left to do: `{ state, clock }`, or null. */
+  let spent = null;
+  /** The last state that was checked for moves, because the check is too slow for every tick. */
+  let checked = { state: null, stuck: false };
+  let secondsShown = null;
 
   // Layout
 
@@ -177,6 +189,60 @@ export function matchScreen(app, { session, resumed = false }) {
     play({ type: ACTION.END });
   }
 
+  // Countdowns
+
+  function isStuck(state) {
+    if (checked.state !== state) checked = { state, stuck: !state.result && !hasMoves(state) };
+    return checked.stuck;
+  }
+
+  function tick() {
+    const { state, clock } = session;
+    if (state.result || closed) return;
+    // A match on this PC stops while a menu is open or the window is out of sight.
+    const held = !remote && (document.hidden || Boolean(document.querySelector('dialog[open]')));
+    if (!remote && clock) {
+      if (held) clock.pause();
+      else clock.start();
+    }
+
+    if (spent?.state !== state) spent = null;
+    if (!spent && !view.busy && !session.computerToMove && isStuck(state)) {
+      spent = { state, clock: new TurnClock(SPENT_MS) };
+      if (session.canAct()) app.announce(`Nothing left to do. The turn ends in ${SPENT_MS / 1000} seconds.`);
+    }
+    const away = remote && !(linked && (peer.connected || state.current === session.you));
+    if (spent) {
+      if (held || away) spent.clock.pause();
+      else spent.clock.start();
+    }
+
+    const left = Math.min(spent?.clock.left ?? Infinity, clock?.left ?? Infinity);
+    showSeconds(left === Infinity ? null : Math.ceil(left / 1000));
+    // The host of a match between two PCs keeps the turn limit; the short countdown is ours.
+    if (spent?.clock.left === 0 || (!remote && clock?.left === 0)) endByItself();
+  }
+
+  function showSeconds(seconds) {
+    orders.setTimer(seconds, { urgent: seconds !== null && (Boolean(spent) || seconds <= URGENT_SECONDS) });
+    if (seconds === secondsShown) return;
+    const counting = secondsShown !== null && seconds !== null && seconds < secondsShown;
+    secondsShown = seconds;
+    if (!counting || spent || !session.canAct()) return;
+    if (seconds === URGENT_SECONDS) app.announce(`${seconds} seconds left.`);
+    if (seconds > 0 && seconds <= HEARD_SECONDS) audio.play('tick');
+  }
+
+  /** Unlike the End turn button this never complains: if it fails, the countdown starts again. */
+  async function endByItself() {
+    if (sending || !session.canAct()) return;
+    sending = true;
+    stopConfirming();
+    await session.send({ type: ACTION.END });
+    sending = false;
+    spent = null;
+  }
+
   function stopConfirming() {
     clearTimeout(confirming);
     confirming = 0;
@@ -288,12 +354,16 @@ export function matchScreen(app, { session, resumed = false }) {
   let peer = session.peer ?? { connected: true, rematch: false, left: false };
   const listen = (type, fn) => session.addEventListener(type, ({ detail }) => fn(detail ?? {}), { signal });
 
-  listen('update', ({ action, events, state }) => {
+  listen('update', ({ action, events, state, timeUp }) => {
     const before = previous;
     previous = state;
     const player = action.type === ACTION.RESIGN ? 3 - state.result.winner : before.current;
     const text = logText(before, action, events);
     if (action.type !== ACTION.END) log.move({ player, text, index: action.index, round: before.round });
+    if (timeUp) {
+      log.note(`${session.names[player]} ran out of time.`);
+      stopConfirming();
+    }
     if (!view.busy) seen = before;
     mustWatch ||= player === (session.you ? 3 - session.you : 0) || events.some((e) => ['explode', 'turn', 'over'].includes(e.t));
     // A chosen action is dropped once it has nowhere left to go.
@@ -303,7 +373,7 @@ export function matchScreen(app, { session, resumed = false }) {
     }
     animate(events, state);
     const turn = events.find((e) => e.t === 'turn');
-    if (turn) announceTurn(state, turn.income);
+    if (turn) announceTurn(state, turn.income, timeUp ? 'Time is up. ' : '');
   });
 
   listen('sync', ({ state }) => show(state));
@@ -347,9 +417,9 @@ export function matchScreen(app, { session, resumed = false }) {
   let linked = true;
   let previous = session.state;
 
-  function announceTurn(state, income) {
+  function announceTurn(state, income, lead = '') {
     const who = session.you === state.current ? 'Your turn' : `${possessive(session.names[state.current])} turn`;
-    app.announce(`${who}. Round ${state.round}. ${income ? `${plural(income, 'resource')} received. ` : ''}${plural(state.resources[state.current], 'resource')}, ${plural(state.ap, 'action point')}.`);
+    app.announce(`${lead}${who}. Round ${state.round}. ${income ? `${plural(income, 'resource')} received. ` : ''}${plural(state.resources[state.current], 'resource')}, ${plural(state.ap, 'action point')}.`);
   }
 
   function updateLinks() {
@@ -481,9 +551,12 @@ export function matchScreen(app, { session, resumed = false }) {
       updateLinks();
       canvas.focus({ preventScroll: true });
       announceTurn(session.state, 0);
+      ticker = setInterval(tick, TICK_MS);
+      tick();
     },
     destroy() {
       abort.abort();
+      clearInterval(ticker);
       clearTimeout(computerTimer);
       stopConfirming();
       clearTimeout(refuse.timer);

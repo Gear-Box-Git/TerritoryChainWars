@@ -347,11 +347,12 @@ test('hasMoves is false without action points or resources', () => {
 });
 
 test('cleanOptions accepts only known, complete options', () => {
-  assert.deepEqual(cleanOptions({ mapId: 'crossroads', junk: 1 }), { mapId: 'crossroads', roundLimit: 0 });
-  assert.deepEqual(cleanOptions({ mapId: 'random', seed: 7 }), { mapId: 'random', seed: 7, size: 12, roundLimit: 0 });
+  assert.deepEqual(cleanOptions({ mapId: 'crossroads', junk: 1 }), { mapId: 'crossroads', roundLimit: 0, turnLimit: 0 });
+  assert.deepEqual(cleanOptions({ mapId: 'random', seed: 7 }), { mapId: 'random', seed: 7, size: 12, roundLimit: 0, turnLimit: 0 });
   for (const bad of [
     null, 'crossroads', {}, { mapId: 'x' }, { mapId: 'random' }, { mapId: 'random', seed: -1 },
     { mapId: 'random', seed: 2 ** 32 }, { mapId: 'random', seed: 1, size: 11 },
+    { mapId: 'crossroads', turnLimit: 5 }, { mapId: 'crossroads', turnLimit: 30.5 }, { mapId: 'crossroads', turnLimit: 1e9 }, { mapId: 'crossroads', turnLimit: '30' },
     { mapId: 'crossroads', roundLimit: 1.5 }, { mapId: 'crossroads', roundLimit: -1 }, { mapId: 'crossroads', roundLimit: '9' },
   ]) assert.equal(cleanOptions(bad), null);
 });

@@ -1,6 +1,6 @@
 import { ACTION, COST, RULES, hasMoves } from '../../../engine/index.js';
 import { button, h, icon } from '../dom.js';
-import { ACTION_NAMES, plural, possessive } from '../wording.js';
+import { ACTION_NAMES, clockText, plural, possessive } from '../wording.js';
 
 export const TOOLS = [ACTION.EXPAND, ACTION.CHARGE, ACTION.FORTIFY, ACTION.ATTACK];
 
@@ -12,7 +12,8 @@ export function ordersPanel({ onTool, onEnd, onUndo, canUndo }) {
   const title = h('h2');
   const note = h('p', { class: 'turn-note' });
   const ap = h('div', { class: 'ap', role: 'img' });
-  const turn = h('div', { class: 'turn-card' }, title, ap, note);
+  const timer = h('span', { class: 'turn-timer', role: 'timer', hidden: true });
+  const turn = h('div', { class: 'turn-card' }, title, h('div', { class: 'ap-row' }, ap, timer), note);
 
   const tools = new Map(
     TOOLS.map((type, i) => {
@@ -52,6 +53,13 @@ export function ordersPanel({ onTool, onEnd, onUndo, canUndo }) {
 
   return {
     el,
+    /** Shows the time until the turn ends by itself, in whole seconds, or null for no countdown. */
+    setTimer(seconds, { urgent = false } = {}) {
+      const text = seconds === null ? '' : clockText(seconds);
+      if (timer.textContent !== text) timer.textContent = text;
+      timer.hidden = !text;
+      timer.classList.toggle('urgent', urgent);
+    },
     update(session, { tool, confirming }) {
       const { state, names, you } = session;
       const mine = session.canAct();
@@ -65,8 +73,8 @@ export function ordersPanel({ onTool, onEnd, onUndo, canUndo }) {
       ap.setAttribute('aria-label', `${plural(state.ap, 'action point')} left of ${RULES.AP_PER_TURN}`);
       const stuck = mine && !hasMoves(state);
       if (!mine) note.textContent = you && !yours ? 'Plan your next move.' : '';
-      else if (state.ap === 0) note.textContent = 'No action points left.';
-      else if (stuck) note.textContent = 'No resources left for another action.';
+      else if (state.ap === 0) note.textContent = 'Out of actions. Ending turn…';
+      else if (stuck) note.textContent = 'Out of resources. Ending turn…';
       else note.textContent = `${plural(state.ap, 'action point')} left`;
 
       for (const [type, el] of tools) {

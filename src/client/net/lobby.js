@@ -1,3 +1,4 @@
+import { TurnClock } from '../../engine/index.js';
 import { cleanName } from '../../engine/text.js';
 import { Link } from './link.js';
 import { writeSeat } from './seat.js';
@@ -9,7 +10,7 @@ const cleanNames = (names) => [null, cleanName(names?.[1]) || 'Blue', cleanName(
 class RemoteSession extends EventTarget {
   #link;
 
-  constructor(link, you, { state, names, score }, kind) {
+  constructor(link, you, { state, names, score, clock }, kind) {
     super();
     this.kind = kind;
     this.#link = link;
@@ -17,6 +18,8 @@ class RemoteSession extends EventTarget {
     this.state = state;
     this.names = cleanNames(names);
     this.score = score;
+    /** Time left for the current turn as the host counts it, or null without a limit. */
+    this.clock = TurnClock.from(clock);
     /** The opponent's status, for a screen that opens after the `peer` event. */
     this.peer = { connected: true, rematch: false, left: false };
   }
@@ -49,6 +52,7 @@ class RemoteSession extends EventTarget {
   /** @internal Called by the lobby with what the server sent. */
   receive(message) {
     const { t } = message;
+    this.clock = TurnClock.from(message.clock);
     if (t === 'peer') {
       const { connected, rematch, left } = message;
       this.peer = { connected, rematch, left };
@@ -61,7 +65,7 @@ class RemoteSession extends EventTarget {
     if (message.names) this.names = cleanNames(message.names);
     const { state } = this;
     if (t === 'update') {
-      this.emit('update', { action: message.action, events: message.events, state });
+      this.emit('update', { action: message.action, events: message.events, state, timeUp: message.timeUp === true });
     } else if (t === 'start' || (wasOver && !state.result)) {
       // The second case is a rematch that began while this PC was cut off.
       this.peer = { ...this.peer, rematch: false };
@@ -88,7 +92,11 @@ class Lobby extends EventTarget {
     Object.assign(this, { code, urls, you, options, online });
     link.addEventListener('message', ({ detail }) => this.#receive(detail));
     link.addEventListener('welcome', () => this.session?.emit('link', { connected: true }));
-    link.addEventListener('lost', () => this.session?.emit('link', { connected: false }));
+    link.addEventListener('lost', () => {
+      // The host stops the clock of a player who is cut off.
+      this.session?.clock?.pause();
+      this.session?.emit('link', { connected: false });
+    });
     link.addEventListener('end', ({ detail }) => {
       writeSeat(null);
       (this.session ?? this).dispatchEvent(

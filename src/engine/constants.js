@@ -51,6 +51,9 @@ export const RULES = Object.freeze({
    * map every chain reaction ends on its own long before this.
    */
   MAX_EXPLOSIONS: 5000,
+  /** Shortest and longest time limit for a turn, in seconds. */
+  MIN_TURN_LIMIT: 10,
+  MAX_TURN_LIMIT: 3600,
 });
 
 /** Winner value of a drawn match. */

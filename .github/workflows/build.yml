@@ -43,6 +43,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
+        timeout-minutes: 5
       - run: npm run build:win
       - name: Play a match against the program
         run: node tools/build/smoke.js dist/TerritoryChainWars.exe

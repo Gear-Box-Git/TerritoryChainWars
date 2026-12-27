@@ -84,4 +84,4 @@ node tools/sim.js --games 100 --map all --jobs 3   # bot matches, for map balanc
 node tools/sim.js --bots hard,medium                 # compare levels of the computer opponent
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Pushing a tag such as `v1.0.0` publishes a release with the Windows program.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To publish a release with the Windows program, raise `version` in `package.json` and merge to main.

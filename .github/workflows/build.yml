@@ -3,7 +3,6 @@ name: Build
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
 
 permissions:
@@ -11,7 +10,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -54,24 +53,37 @@ jobs:
           path: dist/TerritoryChainWars.exe
           if-no-files-found: error
 
+  # Publishes the version named in package.json, once. Raise it there to release again.
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: TerritoryChainWars
           path: dist
-      - name: Attach the program to the release
+      - name: Publish the version if it is new
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --verify-tag --title "Territory Chain Wars $TAG" --generate-notes
-          gh release upload "$TAG" dist/TerritoryChainWars.exe --clobber
+          version=$(jq -r .version package.json)
+          tag="v$version"
+          program=dist/TerritoryChainWars.exe
+          if assets=$(gh release view "$tag" --json assets --jq '.assets[].name'); then
+            if grep -qx "$(basename "$program")" <<< "$assets"; then
+              echo "$tag is already published."
+            else
+              gh release upload "$tag" "$program"
+            fi
+          else
+            gh release create "$tag" "$program" --target "$GITHUB_SHA" \
+              --title "Territory Chain Wars $version" --generate-notes
+          fi
